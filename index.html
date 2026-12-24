@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Kids TV">
+<title>Kids TV</title>
+<style>
+  * { box-sizing: border-box; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #111; color: #fff; font-family: -apple-system, "PingFang TC", sans-serif; overflow: hidden; }
+  #wrap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  #player { width: 100vw; height: 100vh; }
+  #bar { position: fixed; left: 0; bottom: 0; height: 6px; background: #4caf50; width: 0; z-index: 5; transition: width 1s linear; }
+  .overlay { position: fixed; inset: 0; z-index: 10; display: none; flex-direction: column; align-items: center; justify-content: center; background: #1e2a44; padding: 24px; text-align: center; }
+  .overlay.show { display: flex; }
+  #start button, .big { font-size: 48px; padding: 24px 56px; border-radius: 28px; border: 0; background: #ffca28; color: #222; font-weight: 700; }
+  #q { font-size: 120px; font-weight: 800; letter-spacing: 8px; margin: 10px 0; }
+  #dots { font-size: 44px; min-height: 60px; margin-bottom: 20px; line-height: 1.2; }
+  #answers { display: flex; gap: 28px; flex-wrap: wrap; justify-content: center; }
+  #answers button { width: 150px; height: 150px; font-size: 90px; font-weight: 800; border-radius: 32px; border: 0; color: #fff; }
+  #answers button:nth-child(1) { background: #e53935; }
+  #answers button:nth-child(2) { background: #1e88e5; }
+  #answers button:nth-child(3) { background: #43a047; }
+  #again { margin-top: 28px; font-size: 32px; padding: 12px 32px; border-radius: 20px; border: 0; background: #ffffff33; color: #fff; }
+  .shake { animation: shake .4s; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-18px)} 75%{transform:translateX(18px)} }
+  #yay { font-size: 140px; display: none; }
+  #corner { position: fixed; top: 0; right: 0; width: 70px; height: 70px; z-index: 20; }
+  #settings { background: #222; }
+  #settings label { display: block; font-size: 20px; margin: 12px 0 4px; text-align: left; width: min(600px, 90vw); }
+  #settings input, #settings select { width: min(600px, 90vw); font-size: 20px; padding: 10px; border-radius: 10px; border: 0; -webkit-user-select: text; user-select: text; }
+  #settings .row { display: flex; gap: 16px; margin-top: 24px; }
+  #settings button { font-size: 22px; padding: 12px 28px; border-radius: 14px; border: 0; }
+  #searchBtn { position: fixed; top: 12px; left: 12px; z-index: 8; font-size: 40px; width: 76px; height: 76px; border-radius: 38px; border: 0; background: #ffca28; }
+  #search { justify-content: flex-start; background: #1e2a44; overflow-y: auto; }
+  #sbar { display: flex; gap: 12px; width: min(900px, 94vw); margin-top: 8px; }
+  #sq { flex: 1; font-size: 30px; padding: 14px 20px; border-radius: 20px; border: 0; -webkit-user-select: text; user-select: text; }
+  #sbar button { font-size: 30px; padding: 0 24px; border-radius: 20px; border: 0; background: #ffca28; }
+  #results { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; width: min(1100px, 96vw); margin-top: 20px; }
+  .card { background: #ffffff14; border-radius: 18px; overflow: hidden; text-align: left; }
+  .card img { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; }
+  .card div { font-size: 18px; padding: 8px 10px; height: 3.2em; overflow: hidden; }
+  #smsg { font-size: 22px; margin-top: 16px; color: #ffca28; }
+  #msg { font-size: 22px; margin-top: 18px; color: #ffca28; max-width: 80vw; }
+</style>
+</head>
+<body>
+<div id="wrap"><div id="player"></div></div>
+<div id="bar"></div>
+<div id="corner"></div>
+
+<div id="start" class="overlay show">
+  <div style="font-size:90px">📺</div>
+  <button id="startBtn">▶</button>
+  <div id="msg"></div>
+</div>
+
+<button id="searchBtn">🔍</button>
+<div id="search" class="overlay">
+  <div id="sbar"><input id="sq" placeholder="🔍" enterkeyhint="search"><button id="sGo">🔍</button><button id="sBack">▶</button></div>
+  <div id="smsg"></div>
+  <div id="results"></div>
+</div>
+
+<div id="quiz" class="overlay">
+  <div id="q"></div>
+  <div id="dots"></div>
+  <div id="answers"></div>
+  <div id="yay">🎉</div>
+  <button id="again">🔊</button>
+</div>
+
+<div id="settings" class="overlay">
+  <h2>Parent settings</h2>
+  <label>YouTube playlist link or ID (or video links, one per line)</label>
+  <input id="sList" placeholder="https://www.youtube.com/playlist?list=...">
+  <label>Minutes of watching between quizzes</label>
+  <input id="sMin" type="number" min="1" max="60">
+  <label>YouTube API key (for search; stays on this iPad only)</label>
+  <input id="sKey" placeholder="AIza...">
+  <label>Voice</label>
+  <select id="sLang"><option value="off">Off (written only)</option><option value="zh-TW">中文</option><option value="en-US">English</option></select>
+  <label>Quiz type</label>
+  <select id="sOps"><option value="both">+ and −</option><option value="add">+ only</option><option value="sub">− only</option></select>
+  <div class="row">
+    <button id="sSave" style="background:#4caf50;color:#fff">Save</button>
+    <button id="sQuiz">Test quiz</button>
+    <button id="sReset">Reset timer</button>
+    <button id="sClose">Close</button>
+  </div>
+</div>
+
+<script>
+// ---------- settings (stored on the iPad) ----------
+const DEF = { list: "", apiKey: "", minutes: 10, lang: "off", ops: "both" };
+let cfg = Object.assign({}, DEF, JSON.parse(localStorage.getItem("ntv_cfg") || "{}"));
+const save = () => localStorage.setItem("ntv_cfg", JSON.stringify(cfg));
+let watched = Number(localStorage.getItem("ntv_watched") || 0); // seconds since last quiz
+
+const $ = id => document.getElementById(id);
+const show = (id, on) => $(id).classList.toggle("show", on);
+
+// ---------- parse playlist / video links ----------
+function parseList(text) {
+  text = (text || "").trim();
+  const m = text.match(/[?&]list=([\w-]+)/);
+  if (m) return { playlist: m[1] };
+  if (/^(PL|UU|OL|FL)[\w-]{10,}$/.test(text)) return { playlist: text };
+  const ids = [];
+  for (const part of text.split(/[\s,]+/)) {
+    const v = part.match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/) || part.match(/^([\w-]{11})$/);
+    if (v) ids.push(v[1]);
+  }
+  return ids.length ? { videos: ids } : null;
+}
+
+// ---------- YouTube player ----------
+let player, ready = false, tick = null;
+const tag = document.createElement("script");
+tag.src = "https://www.youtube.com/iframe_api";
+document.head.appendChild(tag);
+
+window.onYouTubeIframeAPIReady = () => {
+  player = new YT.Player("player", {
+    width: "100%", height: "100%",
+    playerVars: { playsinline: 1, fs: 0, rel: 0, modestbranding: 1, disablekb: 1, iv_load_policy: 3 },
+    events: {
+      onReady: () => { ready = true; },
+      onStateChange: e => {
+        if (e.data === YT.PlayerState.PLAYING) startTick(); else stopTick();
+        if (e.data === YT.PlayerState.ENDED && single) showUpNext();
+      },
+      onError: () => { // video can't be embedded: skip to the next one
+        setTimeout(() => { try { player.nextVideo(); } catch (_) {} }, 800);
+      }
+    }
+  });
+};
+
+let single = false; // true when playing one video picked from search
+function loadList() {
+  single = false;
+  const src = parseList(cfg.list);
+  if (!src) { $("msg").textContent = "Parent: hold the top-right corner for 3 seconds to add a playlist."; return false; }
+  if (src.playlist) player.loadPlaylist({ listType: "playlist", list: src.playlist });
+  else player.loadPlaylist(src.videos);
+  player.setLoop(true);
+  return true;
+}
+
+function startTick() {
+  if (tick) return;
+  tick = setInterval(() => {
+    watched++;
+    localStorage.setItem("ntv_watched", watched);
+    updateBar();
+    if (watched >= cfg.minutes * 60) askQuiz();
+  }, 1000);
+}
+function stopTick() { clearInterval(tick); tick = null; }
+function updateBar() { $("bar").style.width = Math.min(100, watched / (cfg.minutes * 60) * 100) + "vw"; }
+
+// ---------- speech ----------
+const ZH = ["零","一","二","三","四","五","六","七","八","九","十"];
+function say(text) {
+  if (!window.speechSynthesis || cfg.lang === "off") return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = cfg.lang; u.rate = 0.8;
+  speechSynthesis.speak(u);
+}
+function sayQuestion(a, op, b) {
+  if (cfg.lang.startsWith("zh")) say(`${ZH[a]} ${op === "+" ? "加" : "減"} ${ZH[b]}，等於多少？`);
+  else say(`What is ${a} ${op === "+" ? "plus" : "minus"} ${b}?`);
+}
+
+// ---------- quiz ----------
+let cur = null;
+const rnd = n => Math.floor(Math.random() * n);
+function makeQuestion() {
+  let op = cfg.ops === "both" ? (Math.random() < 0.5 ? "+" : "−") : (cfg.ops === "add" ? "+" : "−");
+  let a, b, ans;
+  if (op === "+") { a = rnd(10); b = rnd(10 - a + 1); ans = a + b; }      // answers 0..10
+  else { a = rnd(10) + 1; b = rnd(a + 1); ans = a - b; }                    // never negative
+  const choices = new Set([ans]);
+  while (choices.size < 3) { const c = ans + rnd(5) - 2; if (c >= 0 && c <= 10) choices.add(c); }
+  return { a, b, op, ans, choices: [...choices].sort(() => Math.random() - 0.5) };
+}
+
+function askQuiz() {
+  stopTick();
+  try { player.pauseVideo(); } catch (_) {}
+  cur = makeQuestion();
+  $("q").textContent = `${cur.a} ${cur.op} ${cur.b} = ?`;
+  $("dots").textContent = cur.op === "+"
+    ? "🍎".repeat(cur.a) + "  ＋  " + "🍎".repeat(cur.b)
+    : "🍎".repeat(cur.a - cur.b) + "❌".repeat(cur.b);
+  $("yay").style.display = "none";
+  $("answers").style.display = "flex";
+  $("answers").innerHTML = "";
+  for (const c of cur.choices) {
+    const btn = document.createElement("button");
+    btn.textContent = c;
+    btn.onclick = () => answer(c, btn);
+    $("answers").appendChild(btn);
+  }
+  show("quiz", true);
+  sayQuestion(cur.a, cur.op === "+" ? "+" : "-", cur.b);
+}
+
+function answer(c, btn) {
+  if (c === cur.ans) {
+    $("answers").style.display = "none";
+    $("yay").style.display = "block";
+    say(cfg.lang.startsWith("zh") ? `答對了！是${ZH[cur.ans]}！` : `Yes! It's ${cur.ans}!`);
+    watched = 0; localStorage.setItem("ntv_watched", 0); updateBar();
+    setTimeout(() => { show("quiz", false); try { player.playVideo(); } catch (_) {} }, 2200);
+  } else {
+    btn.classList.remove("shake"); void btn.offsetWidth; btn.classList.add("shake");
+    say(cfg.lang.startsWith("zh") ? "再試一次" : "Try again");
+    setTimeout(() => sayQuestion(cur.a, cur.op === "+" ? "+" : "-", cur.b), 1200);
+  }
+}
+$("again").onclick = () => cur && sayQuestion(cur.a, cur.op === "+" ? "+" : "-", cur.b);
+
+// ---------- search all of YouTube (strict SafeSearch, embeddable only) ----------
+let lastResults = [];
+function openSearch() {
+  stopTick(); try { player.pauseVideo(); } catch (_) {}
+  show("search", true);
+  if (!cfg.apiKey) $("smsg").textContent = "Parent: add a YouTube API key in settings (hold top-right corner 3 s).";
+}
+async function doSearch() {
+  const q = $("sq").value.trim();
+  if (!q || !cfg.apiKey) return;
+  $("smsg").textContent = "…"; $("results").innerHTML = "";
+  const url = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=24"
+    + "&safeSearch=strict&videoEmbeddable=true&videoSyndicated=true&q=" + encodeURIComponent(q)
+    + "&key=" + encodeURIComponent(cfg.apiKey);
+  try {
+    const res = await fetch(url); const data = await res.json();
+    if (data.error) { $("smsg").textContent = "Search error: " + data.error.message; return; }
+    lastResults = data.items || [];
+    $("smsg").textContent = lastResults.length ? "" : "Nothing found";
+    renderResults();
+  } catch (e) { $("smsg").textContent = "Search failed: " + e.message; }
+}
+function renderResults() {
+  $("results").innerHTML = "";
+  for (const it of lastResults) {
+    const id = it.id.videoId, sn = it.snippet;
+    const c = document.createElement("div"); c.className = "card";
+    const img = document.createElement("img"); img.src = (sn.thumbnails.medium || sn.thumbnails.default).url;
+    const t = document.createElement("div"); t.textContent = sn.title.replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&amp;/g,"&");
+    c.append(img, t);
+    c.onclick = () => { single = true; player.loadVideoById(id); show("search", false); show("start", false); };
+    $("results").appendChild(c);
+  }
+}
+// Up next: thumbnails of the last search, or of the playlist
+function showUpNext() {
+  openSearch();
+  if (lastResults.length) { renderResults(); return; }
+  let ids = [];
+  try { ids = player.getPlaylist() || []; } catch (_) {}
+  $("results").innerHTML = "";
+  ids.forEach((id, i) => {
+    const c = document.createElement("div"); c.className = "card";
+    const img = document.createElement("img"); img.src = `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
+    c.append(img);
+    c.onclick = () => { player.playVideoAt(i); show("search", false); };
+    $("results").appendChild(c);
+  });
+}
+$("searchBtn").onclick = () => { if (!$("quiz").classList.contains("show")) showUpNext(); };
+$("sGo").onclick = doSearch;
+$("sq").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("sq").blur(); doSearch(); } });
+$("sBack").onclick = () => { show("search", false); try { player.playVideo(); } catch (_) {} };
+
+// ---------- start (first tap also unlocks sound on iPad) ----------
+$("startBtn").onclick = () => {
+  say(" ");
+  if (!ready) { $("msg").textContent = "Loading… tap again in a moment."; return; }
+  if (!parseList(cfg.list)) { show("start", false); openSearch(); return; }
+  loadList();
+  show("start", false);
+  updateBar();
+  if (watched >= cfg.minutes * 60) setTimeout(askQuiz, 1500);
+};
+
+// ---------- hidden parent settings: hold top-right corner 3 s ----------
+let hold = null;
+$("corner").addEventListener("touchstart", () => { hold = setTimeout(openSettings, 3000); });
+$("corner").addEventListener("touchend", () => clearTimeout(hold));
+$("corner").addEventListener("mousedown", () => { hold = setTimeout(openSettings, 3000); });
+$("corner").addEventListener("mouseup", () => clearTimeout(hold));
+function openSettings() {
+  stopTick(); try { player.pauseVideo(); } catch (_) {}
+  $("sList").value = cfg.list; $("sKey").value = cfg.apiKey; $("sMin").value = cfg.minutes; $("sLang").value = cfg.lang; $("sOps").value = cfg.ops;
+  show("settings", true);
+}
+$("sSave").onclick = () => {
+  cfg.list = $("sList").value.trim(); cfg.apiKey = $("sKey").value.trim();
+  cfg.minutes = Math.max(1, Number($("sMin").value) || 10);
+  cfg.lang = $("sLang").value; cfg.ops = $("sOps").value;
+  save(); show("settings", false);
+  if (ready && loadList()) show("start", false);
+};
+$("sQuiz").onclick = () => { show("settings", false); askQuiz(); };
+$("sReset").onclick = () => { watched = 0; localStorage.setItem("ntv_watched", 0); updateBar(); };
+$("sClose").onclick = () => { show("settings", false); };
+</script>
+</body>
+</html>
