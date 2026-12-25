@@ -35,6 +35,8 @@
   #nav span { display: block; font-size: 28px; line-height: 1.25; }
   #nav button.on { background: #ffca28; color: #222; }
   #bar { position: absolute; left: 0; top: 0; height: 5px; width: var(--p, 0%); background: #4caf50; transition: width 1s linear, height 1s linear; }
+  #nav.soon #bar { background: #ff7043; }
+  #nav.soon #navWatch span { animation: count 1s infinite; }
 
   /* screens */
   .overlay { position: fixed; inset: 0; z-index: 25; display: none; flex-direction: column; align-items: center; overflow-y: auto; -webkit-overflow-scrolling: touch; background: #1e2a44; text-align: center;
@@ -65,9 +67,12 @@
   #dots { max-width: 100%; font-size: min(44px, 6.5vw, 9vh); margin: 8px 0 20px; line-height: 1.25; }
   #answers { display: flex; gap: min(28px, 4vw); justify-content: center; }
   #answers button { width: min(24vw, 30vh, 150px); height: min(24vw, 30vh, 150px); font-size: min(14vw, 18vh, 90px); padding: 0; font-weight: 800; border-radius: 22%; border: 0; color: #fff; }
-  #answers button:nth-child(1) { background: #e53935; }
-  #answers button:nth-child(2) { background: #1e88e5; }
-  #answers button:nth-child(3) { background: #43a047; }
+  #answers button:nth-child(1) { background: #1e88e5; }
+  #answers button:nth-child(2) { background: #8e24aa; }
+  #answers button:nth-child(3) { background: #d84a00; }
+  #answers button:disabled { opacity: .2; transform: scale(.8); }
+  #dots.count { animation: count .5s 3; }
+  @keyframes count { 50% { transform: scale(1.18); } }
   #again { min-height: 48px; margin-top: 18px; font-size: 28px; padding: 8px 32px; border-radius: 20px; border: 0; background: #ffffff33; color: #fff; }
   .shake { animation: shake .4s; }
   @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-18px)} 75%{transform:translateX(18px)} }
@@ -167,6 +172,8 @@
   <input id="sMin" type="number" min="1" max="60">
   <label>YouTube API key (for search; stays on this device only)</label>
   <input id="sKey" placeholder="AIza...">
+  <label>Search</label>
+  <select id="sSearch"><option value="on">On (all of YouTube, strict filter)</option><option value="off">Off (my videos only)</option></select>
   <label>Voice</label>
   <select id="sLang"><option value="off">Off (written only)</option><option value="zh-TW">中文</option><option value="en-US">English</option></select>
   <label>Quiz type</label>
@@ -181,7 +188,7 @@
 
 <script>
 // ---------- settings (stored on this device) ----------
-const DEF = { list: "", apiKey: "", minutes: 10, lang: "off", ops: "both" };
+const DEF = { list: "", apiKey: "", minutes: 10, lang: "off", ops: "both", search: "on" };
 let cfg = Object.assign({}, DEF, JSON.parse(localStorage.getItem("ntv_cfg") || "{}"));
 const save = () => localStorage.setItem("ntv_cfg", JSON.stringify(cfg));
 let watched = Number(localStorage.getItem("ntv_watched") || 0); // seconds since last quiz
@@ -223,10 +230,19 @@ window.onYouTubeIframeAPIReady = () => {
       },
       onStateChange: e => {
         if (e.data === YT.PlayerState.PLAYING) startTick(); else stopTick();
+        if (e.data === YT.PlayerState.PLAYING && started && !single) rememberVideo();
         if (e.data === YT.PlayerState.PLAYING || e.data === YT.PlayerState.CUED) refreshLists();
         if (e.data === YT.PlayerState.ENDED && single) setView("search"); // choose the next one
       },
       onError: () => { // video can't be embedded: skip to the next one
+        if (single) { // picked from search, so there is no next one: choose again
+          const bad = single;
+          single = null; started = false;
+          lastResults = lastResults.filter(it => it.id.videoId !== bad);
+          setView("search");
+          if (view === "search") $("smsg").textContent = "🙈 That video can't play here. Pick another one!";
+          return;
+        }
         setTimeout(() => { try { player.nextVideo(); } catch (_) {} }, 800);
       }
     }
@@ -236,7 +252,20 @@ window.onYouTubeIframeAPIReady = () => {
 let single = null; // id of the video picked from search, or null while the playlist plays
 let started = false; // a video has been chosen, so the start screen is done
 let listIds = []; // videos in the parent's playlist
-function loadList(index = 0) {
+function rememberVideo() {
+  try {
+    const i = player.getPlaylistIndex(), id = player.getPlaylist()[i];
+    if (id) localStorage.setItem("ntv_last", JSON.stringify({ list: cfg.list, id, i }));
+  } catch (_) {}
+}
+function lastIndex() { // where to continue; the parent may have reordered or changed the playlist since
+  try {
+    const last = JSON.parse(localStorage.getItem("ntv_last"));
+    if (last.list !== cfg.list) return 0;
+    return listIds.length ? Math.max(0, listIds.indexOf(last.id)) : last.i;
+  } catch (_) { return 0; }
+}
+function loadList(index = lastIndex()) {
   const src = parseList(cfg.list);
   if (!src) return false;
   single = null; started = true;
@@ -249,13 +278,15 @@ function loadList(index = 0) {
 // ---------- screens: watch, list (my videos), search ----------
 let view = "watch";
 function setView(v) {
+  if (v === "search" && cfg.search === "off") v = "list";
   view = v;
+  $("navSearch").style.display = cfg.search === "off" ? "none" : "";
   if (v !== "watch") { stopTick(); try { player.pauseVideo(); } catch (_) {} }
   show("start", v === "watch" && !started);
   show("list", v === "list"); show("search", v === "search");
   for (const [id, name] of [["navWatch", "watch"], ["navList", "list"], ["navSearch", "search"]]) $(id).classList.toggle("on", v === name);
   if (v === "search") $("smsg").textContent = cfg.apiKey ? "" : "Grown-ups: tap ⚙️ Parents and add a YouTube API key to search.";
-  refreshLists();
+  refreshLists(); updateBar();
 }
 function resumeWatching() { if (started && view === "watch") { try { player.playVideo(); } catch (_) {} } }
 
@@ -285,7 +316,7 @@ function refreshLists() {
     now: it.id.videoId === single, play: () => playFromSearch(it.id.videoId) }));
   drawCards($("listGrid"), mine);
   drawCards($("results"), found);
-  drawCards($("nextGrid"), single ? found : mine);
+  drawCards($("nextGrid"), single && found.length ? found : mine);
   $("lmsg").textContent = mine.length ? "" : !src ? "Grown-ups: tap ⚙️ Parents to add a playlist." : ready ? "Tap 📺 Watch to start your videos." : "Loading…";
 }
 function playFromList(i) {
@@ -316,7 +347,14 @@ function startTick() {
   }, 1000);
 }
 function stopTick() { clearInterval(tick); tick = null; }
-function updateBar() { $("bar").style.setProperty("--p", Math.min(100, watched / (cfg.minutes * 60) * 100) + "%"); }
+function updateBar() {
+  // the last 30 seconds before a quiz show on the Watch button, as nothing may cover YouTube's player
+  const left = cfg.minutes * 60 - watched, soon = started && view === "watch" && left <= 30;
+  $("nav").classList.toggle("soon", soon);
+  $("navWatch").firstChild.textContent = soon ? "🍎" : "📺";
+  $("navWatch").lastChild.data = soon ? "Quiz in " + Math.max(0, left) : "Watch";
+  $("bar").style.setProperty("--p", Math.min(100, watched / (cfg.minutes * 60) * 100) + "%");
+}
 
 // ---------- speech ----------
 const ZH = ["零","一","二","三","四","五","六","七","八","九","十"];
@@ -375,7 +413,9 @@ function answer(c, btn) {
     watched = 0; localStorage.setItem("ntv_watched", 0); updateBar();
     setTimeout(() => { show("quiz", false); resumeWatching(); }, 2200);
   } else {
-    btn.classList.remove("shake"); void btn.offsetWidth; btn.classList.add("shake");
+    btn.classList.add("shake");
+    setTimeout(() => { btn.disabled = true; }, 400); // fades out, so it can't be picked again
+    const d = $("dots"); d.classList.remove("count"); void d.offsetWidth; d.classList.add("count"); // look here: count these
     say(cfg.lang.startsWith("zh") ? "再試一次" : "Try again");
     setTimeout(() => sayQuestion(cur.a, cur.op === "+" ? "+" : "-", cur.b), 1200);
   }
@@ -387,7 +427,7 @@ let lastResults = [];
 const plain = t => t.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
 async function doSearch() {
   const q = $("sq").value.trim();
-  if (!q || !cfg.apiKey) return;
+  if (!q || !cfg.apiKey || cfg.search === "off") return;
   $("sq").blur(); $("smsg").textContent = "…"; lastResults = []; refreshLists();
   const url = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=24"
     + "&safeSearch=strict&videoEmbeddable=true&videoSyndicated=true&q=" + encodeURIComponent(q)
@@ -408,7 +448,7 @@ function start() {
   say(" ");
   if (!ready) { pending = start; $("msg").textContent = "Loading…"; return; }
   if (!loadList()) {
-    if (cfg.apiKey) setView("search");
+    if (cfg.apiKey && cfg.search !== "off") setView("search");
     else $("msg").textContent = "Grown-ups: tap ⚙️ Parents to add a playlist.";
     return;
   }
@@ -439,14 +479,15 @@ $("gateOk").onclick = checkGate;
 $("gateA").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); checkGate(); } });
 $("gateCancel").onclick = () => { $("gateA").blur(); show("gate", false); resumeVideo(); };
 function openSettings() {
-  $("sList").value = cfg.list; $("sKey").value = cfg.apiKey; $("sMin").value = cfg.minutes; $("sLang").value = cfg.lang; $("sOps").value = cfg.ops;
+  $("sList").value = cfg.list; $("sKey").value = cfg.apiKey; $("sMin").value = cfg.minutes; $("sLang").value = cfg.lang; $("sOps").value = cfg.ops; $("sSearch").value = cfg.search;
   show("settings", true);
 }
 $("sSave").onclick = () => {
   const list = $("sList").value.trim(), changed = list !== cfg.list;
   cfg.list = list; cfg.apiKey = $("sKey").value.trim();
   cfg.minutes = Math.max(1, Number($("sMin").value) || 10);
-  cfg.lang = $("sLang").value; cfg.ops = $("sOps").value;
+  cfg.lang = $("sLang").value; cfg.ops = $("sOps").value; cfg.search = $("sSearch").value;
+  if (cfg.search === "off") lastResults = [];
   save(); show("settings", false); updateBar();
   $("msg").textContent = "";
   if (changed) listIds = [];
