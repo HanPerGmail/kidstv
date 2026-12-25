@@ -384,7 +384,7 @@ let menuTimer = null;
 function openMenu(on) { // only matters sideways; upright the menu always shows
   clearTimeout(menuTimer);
   document.documentElement.classList.toggle("full", view === "watch" && started && !on);
-  if (on) menuTimer = setTimeout(() => openMenu(false), 6000);
+  if (on) menuTimer = setTimeout(() => openMenu(false), 3000);
 }
 $("menuBtn").onclick = () => openMenu(true);
 function resumeWatching() { if (started && view === "watch") { try { player.playVideo(); } catch (_) {} } }
