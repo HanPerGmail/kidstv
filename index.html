@@ -144,6 +144,7 @@
   <div id="sbar"><input id="sq" placeholder="Search" enterkeyhint="search" autocomplete="off"><button id="sGo" aria-label="Search">🔍</button></div>
   <div id="smsg" class="note"></div>
   <div id="results" class="grid"></div>
+  <div id="more" class="note"></div>
 </div>
 
 <div id="quiz" class="overlay mid">
@@ -291,10 +292,11 @@ function setView(v) {
 function resumeWatching() { if (started && view === "watch") { try { player.playVideo(); } catch (_) {} } }
 
 function drawCards(box, items) {
-  const key = items.map(i => i.id).join();
-  if (box.dataset.key !== key) { // redraw only on change, to keep the scroll position
-    box.dataset.key = key; box.innerHTML = "";
-    for (const it of items) {
+  const key = items.map(i => i.id).join(), old = box.dataset.key || "";
+  if (old !== key) { // redraw only on change, to keep the scroll position
+    const more = old && key.startsWith(old + ","); // the same videos with new ones after them
+    box.dataset.key = key; if (!more) box.innerHTML = "";
+    for (const it of items.slice(box.children.length)) {
       const c = document.createElement("button"); c.className = "card";
       const img = document.createElement("img"); img.loading = "lazy"; img.alt = ""; img.src = it.img;
       c.append(img);
@@ -425,21 +427,50 @@ $("again").onclick = () => cur && sayQuestion(cur.a, cur.op === "+" ? "+" : "-",
 // ---------- search all of YouTube (strict SafeSearch, embeddable only) ----------
 let lastResults = [];
 const plain = t => t.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+const MAX_PAGES = 4; // 50 videos each; every page uses one of YouTube's 100 searches a day
+let nextPage = null; // { q, token, count } while there are more results to load
+let searchId = 0; // tells a late answer to an older search from the current one
+async function fetchResults(q, token) {
+  const url = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=50"
+    + "&safeSearch=strict&videoEmbeddable=true&videoSyndicated=true&q=" + encodeURIComponent(q)
+    + (token ? "&pageToken=" + encodeURIComponent(token) : "") + "&key=" + encodeURIComponent(cfg.apiKey);
+  const data = await (await fetch(url)).json();
+  if (data.error) throw new Error(data.error.message);
+  return data;
+}
 async function doSearch() {
   const q = $("sq").value.trim();
   if (!q || !cfg.apiKey || cfg.search === "off") return;
-  $("sq").blur(); $("smsg").textContent = "…"; lastResults = []; refreshLists();
-  const url = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=24"
-    + "&safeSearch=strict&videoEmbeddable=true&videoSyndicated=true&q=" + encodeURIComponent(q)
-    + "&key=" + encodeURIComponent(cfg.apiKey);
+  const id = ++searchId;
+  $("sq").blur(); $("smsg").textContent = "…"; lastResults = []; nextPage = null; refreshLists();
   try {
-    const res = await fetch(url); const data = await res.json();
-    if (data.error) { $("smsg").textContent = "Search error: " + data.error.message; return; }
+    const data = await fetchResults(q);
+    if (id !== searchId) return;
     lastResults = data.items || [];
+    nextPage = data.nextPageToken ? { q, token: data.nextPageToken, count: 1 } : null;
     $("smsg").textContent = lastResults.length ? "" : "Nothing found";
     refreshLists(); $("search").scrollTop = 0;
-  } catch (e) { $("smsg").textContent = "Search failed: " + e.message; }
+  } catch (e) { if (id === searchId) $("smsg").textContent = "Search failed: " + e.message; }
 }
+async function loadMore() {
+  if (!nextPage || cfg.search === "off") return;
+  const { q, token, count } = nextPage, id = searchId;
+  nextPage = null; // one page at a time
+  $("more").textContent = "Loading more…";
+  try {
+    const data = await fetchResults(q, token);
+    if (id !== searchId || cfg.search === "off") return;
+    const have = new Set(lastResults.map(it => it.id.videoId)); // YouTube repeats some videos between pages
+    lastResults = lastResults.concat((data.items || []).filter(it => !have.has(it.id.videoId)));
+    if (data.nextPageToken && count + 1 < MAX_PAGES) nextPage = { q, token: data.nextPageToken, count: count + 1 };
+    refreshLists();
+  } catch (_) { /* keep what is already there */ }
+  finally { if (id === searchId) $("more").textContent = ""; }
+}
+$("search").addEventListener("scroll", () => {
+  const e = $("search");
+  if (view === "search" && e.scrollHeight - e.scrollTop - e.clientHeight < 600) loadMore();
+}, { passive: true });
 $("sGo").onclick = doSearch;
 $("sq").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); doSearch(); } });
 
