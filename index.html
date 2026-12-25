@@ -10,7 +10,9 @@
 <title>Kids TV</title>
 <style>
   /* Layout: a nav bar with the screens beside it. The bar sits at the bottom, or on the left
-     when a phone is sideways, so it never covers the video. */
+     when a phone is sideways, so it never covers the video.
+     Everything is absolute, not fixed: after the screen turns, iOS can draw fixed parts in one place
+     and take their taps in another. The page itself never scrolls, so the two look the same. */
   :root {
     --st: env(safe-area-inset-top, 0px); --sr: env(safe-area-inset-right, 0px);
     --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px);
@@ -18,19 +20,19 @@
     --videoH: min(56.25vw, 60vh);
   }
   * { box-sizing: border-box; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; height: 100%; background: #111; color: #fff; font-family: -apple-system, "PingFang TC", sans-serif; overflow: hidden; }
+  html, body { margin: 0; height: 100%; width: 100%; background: #111; color: #fff; font-family: -apple-system, "PingFang TC", sans-serif; overflow: hidden; }
   button { font-family: inherit; touch-action: none; color: #222; transition: transform .1s, opacity .1s; }
   .card, .pick { touch-action: manipulation; }
   button.press { transform: scale(.93); opacity: .7; }
   input, select { -webkit-user-select: text; user-select: text; }
 
   /* watch screen */
-  #wrap { position: fixed; top: var(--st); left: var(--navL); right: var(--sr); bottom: var(--navB); }
+  #wrap { position: absolute; top: var(--st); left: var(--navL); right: var(--sr); bottom: var(--navB); }
   #player { width: 100%; height: 100%; display: block; border: 0; }
   #next { display: none; }
 
   /* navigation */
-  #nav { position: fixed; left: 0; right: 0; bottom: 0; height: var(--navB); z-index: 20; display: flex; justify-content: center; gap: 4px; padding: 8px calc(8px + var(--sr)) var(--sb) calc(8px + var(--sl)); background: #16203a; }
+  #nav { position: absolute; left: 0; right: 0; bottom: 0; height: var(--navB); z-index: 20; display: flex; justify-content: center; gap: 4px; padding: 8px calc(8px + var(--sr)) var(--sb) calc(8px + var(--sl)); background: #16203a; }
   #nav button { flex: 1 1 0; min-width: 0; max-width: 170px; margin: 2px 0 4px; padding: 0; border: 0; border-radius: 16px; background: none; color: #fff; font-size: 13px; font-weight: 600; }
   #nav span { display: block; font-size: 28px; line-height: 1.25; }
   #nav button.on { background: #ffca28; color: #222; }
@@ -39,7 +41,7 @@
   #nav.soon #navWatch span { animation: count 1s infinite; }
 
   /* screens */
-  .overlay { position: fixed; inset: 0; z-index: 25; display: none; flex-direction: column; align-items: center; overflow-y: auto; -webkit-overflow-scrolling: touch; background: #1e2a44; text-align: center;
+  .overlay { position: absolute; inset: 0; z-index: 25; display: none; flex-direction: column; align-items: center; overflow-y: auto; -webkit-overflow-scrolling: touch; background: #1e2a44; text-align: center;
     padding: calc(16px + var(--st)) calc(16px + var(--sr)) calc(16px + var(--sb)) calc(16px + var(--sl)); }
   .overlay.show { display: flex; }
   .overlay > * { flex-shrink: 0; }
@@ -104,12 +106,15 @@
   .hint { width: 100%; max-width: 600px; margin: 6px 0 0; text-align: left; font-size: 15px; color: #ffca28; }
   .hint:empty { display: none; }
   #settings .row .hint { max-width: none; margin: 0; text-align: center; }
+  #sTap { margin-top: 16px; min-height: 44px; border: 0; background: none; color: #bbb; font-size: 15px; text-decoration: underline; }
+  #tapInfo { position: absolute; z-index: 90; left: 50%; top: 42%; transform: translate(-50%, -50%); width: max-content; max-width: 92vw; padding: 10px 12px; border-radius: 10px; background: #000d; color: #fff; font: 13px/1.45 ui-monospace, Menlo, monospace; white-space: pre-wrap; pointer-events: none; }
+  #tapDot { position: absolute; z-index: 91; width: 36px; height: 36px; margin: -18px 0 0 -18px; border: 4px solid #f0f; border-radius: 50%; pointer-events: none; }
   #retry { font-size: 24px; padding: 14px 32px; border: 0; border-radius: 20px; background: #fff; display: none; }
 
   /* upright: video on top, more videos underneath */
   @media (orientation: portrait) {
     #wrap { bottom: auto; height: var(--videoH); }
-    #next { position: fixed; display: block; top: calc(var(--st) + var(--videoH)); left: 0; right: 0; bottom: var(--navB); overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px; }
+    #next { position: absolute; display: block; top: calc(var(--st) + var(--videoH)); left: 0; right: 0; bottom: var(--navB); overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px; }
     #next .grid { margin: 0 auto; }
   }
   /* phone sideways: nav on the left, video uses the full height */
@@ -200,6 +205,7 @@
   <select id="sLang"><option value="off">Off (written only)</option><option value="zh-TW">中文</option><option value="en-US">English</option></select>
   <label>Quiz type</label>
   <select id="sOps"><option value="both">+ and −</option><option value="add">+ only</option><option value="sub">− only</option></select>
+  <button id="sTap">Tap test (for finding button problems)</button>
   <div class="row">
     <div id="sNote" class="hint"></div>
     <button id="sSave" class="go">Save</button>
@@ -705,6 +711,34 @@ document.addEventListener("touchcancel", e => {
 });
 // iOS can leave the page shifted after the keyboard closes, so taps land beside the buttons
 document.addEventListener("focusout", () => setTimeout(() => window.scrollTo(0, 0), 100));
+
+// ---------- tap test: shows where the page thinks a tap landed; reopening the app ends it ----------
+$("sTap").onclick = () => {
+  $("sClose").onclick();
+  if ($("settings").classList.contains("show") || $("tapInfo")) return;
+  const info = document.createElement("div"), dot = document.createElement("div"), probe = document.createElement("div");
+  info.id = "tapInfo"; dot.id = "tapDot"; dot.style.left = "-99px";
+  probe.style.cssText = "position:absolute;visibility:hidden;padding:var(--st) var(--sr) var(--sb) var(--sl)";
+  document.body.append(probe, dot, info);
+  let last = "tap anywhere", count = 0, turns = 0;
+  const draw = () => {
+    const v = window.visualViewport || {}, d = document.documentElement, r = $("nav").getBoundingClientRect(), c = getComputedStyle(probe), f = Math.round;
+    info.textContent = ["TAP TEST 25 Dec C   turns " + turns,
+      `window ${innerWidth}x${innerHeight}  screen ${screen.width}x${screen.height}`,
+      `page ${d.clientHeight}/${d.scrollHeight}  scroll ${f(scrollY)}`,
+      `visual ${f(v.height)} top ${f(v.offsetTop)} page ${f(v.pageTop)}`,
+      `safe ${c.paddingTop} ${c.paddingRight} ${c.paddingBottom} ${c.paddingLeft}`,
+      `buttons ${f(r.top)}-${f(r.bottom)}  app ${navigator.standalone ? "icon" : "browser"}`,
+      `tap ${count}: ${last}`].join("\n");
+  };
+  document.addEventListener("touchstart", e => {
+    const t = e.changedTouches[0], b = t.target.closest("button"), f = Math.round;
+    count++; last = `${f(t.clientX)},${f(t.clientY)} scr ${f(t.screenX)},${f(t.screenY)}\n  on ${(b || t.target).id || (b || t.target).className || t.target.tagName}`;
+    dot.style.left = t.pageX + "px"; dot.style.top = t.pageY + "px"; draw();
+  }, { passive: true, capture: true });
+  matchMedia("(orientation: portrait)").addEventListener("change", () => { turns++; draw(); });
+  setInterval(draw, 500); draw();
+};
 
 updateBar();
 setView("watch");
