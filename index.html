@@ -19,7 +19,9 @@
   }
   * { box-sizing: border-box; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; background: #111; color: #fff; font-family: -apple-system, "PingFang TC", sans-serif; overflow: hidden; }
-  button { font-family: inherit; touch-action: manipulation; color: #222; }
+  button { font-family: inherit; touch-action: none; color: #222; transition: transform .1s, opacity .1s; }
+  .card { touch-action: manipulation; }
+  button.press { transform: scale(.93); opacity: .7; }
   input, select { -webkit-user-select: text; user-select: text; }
 
   /* watch screen */
@@ -203,6 +205,7 @@ function parseList(text) {
 
 // ---------- YouTube player ----------
 let player, ready = false, tick = null;
+let pending = null; // what was tapped before YouTube finished loading
 const tag = document.createElement("script");
 tag.src = "https://www.youtube.com/iframe_api";
 document.head.appendChild(tag);
@@ -214,6 +217,7 @@ window.onYouTubeIframeAPIReady = () => {
     events: {
       onReady: () => {
         ready = true; $("msg").textContent = "";
+        if (pending) { const go = pending; pending = null; go(); return; }
         const src = parseList(cfg.list);
         if (src && src.playlist && !started) player.cuePlaylist({ listType: "playlist", list: src.playlist }); // fills "My videos"
       },
@@ -285,12 +289,12 @@ function refreshLists() {
   $("lmsg").textContent = mine.length ? "" : !src ? "Grown-ups: tap ⚙️ Parents to add a playlist." : ready ? "Tap 📺 Watch to start your videos." : "Loading…";
 }
 function playFromList(i) {
-  if (!ready) return;
+  if (!ready) { pending = () => playFromList(i); return; }
   if (started && !single) player.playVideoAt(i); else loadList(i);
   setView("watch");
 }
 function playFromSearch(id) {
-  if (!ready) return;
+  if (!ready) { pending = () => playFromSearch(id); return; }
   single = id; started = true;
   player.loadVideoById(id);
   setView("watch");
@@ -402,7 +406,7 @@ $("sq").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDef
 // ---------- start (first tap also unlocks sound on iPad) ----------
 function start() {
   say(" ");
-  if (!ready) { $("msg").textContent = "Loading… tap again in a moment."; return; }
+  if (!ready) { pending = start; $("msg").textContent = "Loading…"; return; }
   if (!loadList()) {
     if (cfg.apiKey) setView("search");
     else $("msg").textContent = "Grown-ups: tap ⚙️ Parents to add a playlist.";
@@ -452,6 +456,43 @@ $("sSave").onclick = () => {
 $("sQuiz").onclick = () => { show("settings", false); askQuiz(); };
 $("sReset").onclick = () => { watched = 0; localStorage.setItem("ntv_watched", 0); updateBar(); };
 $("sClose").onclick = () => { show("settings", false); resumeVideo(); };
+
+// ---------- touch ----------
+// Safari drops a click when the finger slides a little or another finger is resting on the screen,
+// which small children do all the time. Each touch that starts on a button and ends near it counts.
+// Video cards keep Safari's own click, because they sit in lists that scroll.
+const touches = new Map(); // touch id -> button
+const near = (t, r) => t.clientX > r.left - 30 && t.clientX < r.right + 30 && t.clientY > r.top - 30 && t.clientY < r.bottom + 30;
+document.addEventListener("touchstart", e => {
+  for (const t of e.changedTouches) {
+    const b = t.target.closest && t.target.closest("button");
+    if (b) { touches.set(t.identifier, b); b.classList.add("press"); }
+  }
+}, { passive: true });
+document.addEventListener("touchmove", e => { // a slide on a button is still a tap, not a scroll
+  const b = e.target.closest && e.target.closest("button");
+  if (b && !b.classList.contains("card") && e.cancelable) e.preventDefault();
+}, { passive: false });
+document.addEventListener("touchend", e => {
+  for (const t of e.changedTouches) {
+    const b = touches.get(t.identifier);
+    touches.delete(t.identifier);
+    if (!b) continue;
+    b.classList.remove("press");
+    if (b.classList.contains("card")) continue;
+    if (e.cancelable) e.preventDefault(); // no second click from Safari
+    const r = b.getBoundingClientRect();
+    const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if (!near(t, r) || !b.contains(top)) continue; // slid away, or a quiz has covered it
+    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+    b.click();
+  }
+}, { passive: false });
+document.addEventListener("touchcancel", e => {
+  for (const t of e.changedTouches) { const b = touches.get(t.identifier); if (b) b.classList.remove("press"); touches.delete(t.identifier); }
+});
+// iOS can leave the page shifted after the keyboard closes, so taps land beside the buttons
+document.addEventListener("focusout", () => setTimeout(() => window.scrollTo(0, 0), 100));
 
 updateBar();
 setView("watch");
