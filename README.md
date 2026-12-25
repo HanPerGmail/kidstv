@@ -1,0 +1,96 @@
+# Kids TV
+
+A simple YouTube player for young children, for iPad and iPhone. Your child watches a playlist you choose, and a short maths quiz appears every few minutes of watching.
+
+**Open it here:** https://hanpergmail.github.io/kidstv/
+
+- Big buttons for Watch, My videos and Search
+- Picture searches, such as dinosaurs or trains, for children who can't type yet
+- Search can be turned off, so only your playlist is available
+- Settings are behind a times-table question
+- Works upright and sideways
+
+## What you need
+
+- An iPad or iPhone
+- A YouTube playlist set to **Public** or **Unlisted**. Private playlists don't work.
+- A free YouTube API key, if you want search and video titles. The playlist plays without one.
+
+## 1. Create a YouTube API key
+
+This is easiest on a computer.
+
+1. Sign in to the [Google Cloud console](https://console.cloud.google.com/) and create a project. Any name is fine.
+2. Open [YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com) and press **Enable**.
+3. Open [Credentials](https://console.cloud.google.com/apis/credentials), then choose **Create credentials** and **API key**.
+4. Limit the key, so it is of little use to anyone else:
+   - **Application restrictions:** choose **Websites** and add `https://hanpergmail.github.io/*`. If you host your own copy, use its address instead.
+   - **API restrictions:** choose **Restrict key** and select only **YouTube Data API v3**.
+5. Save. The limits can take about 5 minutes to start working.
+
+Google's own guide is [Manage API keys](https://docs.cloud.google.com/docs/authentication/api-keys).
+
+> **Keep the key private.** Type it only into the app's settings. Never put it in this repository, which anyone can read.
+
+## 2. Add Kids TV to the Home Screen
+
+1. On the iPad or iPhone, open https://hanpergmail.github.io/kidstv/ in **Safari**.
+2. Tap **Share**, then **Add to Home Screen**. If you see **Open as Web App**, turn it on.
+3. Tap **Add**, then open Kids TV from its new icon.
+
+Do this before entering any settings, because the icon and Safari can store settings separately.
+
+## 3. Enter your settings
+
+1. Tap ⚙️ **Parents** and answer the times-table question.
+2. Fill in the settings:
+
+| Setting | What it does |
+| --- | --- |
+| YouTube playlist link | The videos under My videos. In YouTube, open the playlist, tap **Share**, then copy the link. |
+| Minutes between quizzes | How long your child can watch before the next quiz. |
+| YouTube API key | The key from step 1. |
+| Search | **On** searches all of YouTube with its strict filter. **Off** leaves only your playlist. |
+| Search pictures | The pictures on the Search screen, such as `🦕 Dinosaurs, 🚂 Trains`. "for kids" is added to each search. |
+| Voice | Reads the quiz aloud in Chinese or English, or stays off. |
+| Quiz type | Adding, taking away, or both. |
+
+3. Tap **Save**.
+
+Settings stay on that device only, so repeat steps 2 and 3 on each iPad or iPhone.
+
+## 4. Lock the device to Kids TV
+
+YouTube's player contains links that open YouTube itself, and YouTube doesn't allow apps to remove them. Apple's [Guided Access](https://support.apple.com/en-us/ht202612) keeps your child in Kids TV.
+
+1. In the device's **Settings**, go to **Accessibility**, then **Guided Access**. Turn it on and set a passcode.
+2. Open Kids TV and triple-click the side button on iPhone, or the top button on iPad. On devices with a Home button, triple-click that instead.
+3. Tap **Start**.
+
+To finish, triple-click again and enter the passcode.
+
+## Good to know
+
+- **No filter is perfect.** Strict filtering can miss things. For the most control, turn Search off and use your own playlist. YouTube's player may still suggest other videos when paused.
+- **Search limit:** YouTube allows 100 searches a day by default. Scrolling far down the results can use up to 4.
+- **Watching sideways:** the menu hides. Tap ☰ to bring it back for 3 seconds.
+- **During a quiz:** a parent can tap ⚙️, then **Reset timer**, to skip it.
+
+## If something goes wrong
+
+| Problem | Try this |
+| --- | --- |
+| "Search is resting" | Open ⚙️ Parents. The reason is shown under the API key. |
+| My videos is empty | Check the playlist link, and that the playlist is Public or Unlisted. |
+| "Can't reach YouTube" | Check the internet connection, then tap **Try again**. |
+| An update hasn't appeared | Close Kids TV fully and reopen it. It can take about 10 minutes. |
+
+## Host your own copy
+
+The whole app is `index.html`, plus an icon. There is nothing to build.
+
+1. Fork this repository.
+2. In your copy, go to **Settings**, then **Pages**. Under **Branch**, choose **main** and **/ (root)**, then press **Save**.
+3. Your address will be `https://YOUR-GITHUB-NAME.github.io/kidstv/`. Add it to your API key's website restriction.
+
+Kids TV isn't made by or connected with YouTube or Google.
