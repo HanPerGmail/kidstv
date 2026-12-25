@@ -9,68 +9,137 @@
 <meta name="apple-mobile-web-app-title" content="Kids TV">
 <title>Kids TV</title>
 <style>
+  /* Layout: a nav bar with the screens beside it. The bar sits at the bottom, or on the left
+     when a phone is sideways, so it never covers the video. */
+  :root {
+    --st: env(safe-area-inset-top, 0px); --sr: env(safe-area-inset-right, 0px);
+    --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px);
+    --navB: calc(76px + var(--sb)); --navL: 0px;
+    --videoH: min(56.25vw, 60vh);
+  }
   * { box-sizing: border-box; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; background: #111; color: #fff; font-family: -apple-system, "PingFang TC", sans-serif; overflow: hidden; }
-  #wrap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
-  #player { width: 100vw; height: 100vh; }
-  #bar { position: fixed; left: 0; bottom: 0; height: 6px; background: #4caf50; width: 0; z-index: 5; transition: width 1s linear; }
-  .overlay { position: fixed; inset: 0; z-index: 10; display: none; flex-direction: column; align-items: center; justify-content: center; background: #1e2a44; padding: 24px; text-align: center; }
+  button { font-family: inherit; touch-action: manipulation; color: #222; }
+  input, select { -webkit-user-select: text; user-select: text; }
+
+  /* watch screen */
+  #wrap { position: fixed; top: var(--st); left: var(--navL); right: var(--sr); bottom: var(--navB); }
+  #player { width: 100%; height: 100%; display: block; border: 0; }
+  #next { display: none; }
+
+  /* navigation */
+  #nav { position: fixed; left: 0; right: 0; bottom: 0; height: var(--navB); z-index: 20; display: flex; justify-content: center; gap: 4px; padding: 8px calc(8px + var(--sr)) var(--sb) calc(8px + var(--sl)); background: #16203a; }
+  #nav button { flex: 1 1 0; min-width: 0; max-width: 170px; margin: 2px 0 4px; padding: 0; border: 0; border-radius: 16px; background: none; color: #fff; font-size: 13px; font-weight: 600; }
+  #nav span { display: block; font-size: 28px; line-height: 1.25; }
+  #nav button.on { background: #ffca28; color: #222; }
+  #bar { position: absolute; left: 0; top: 0; height: 5px; width: var(--p, 0%); background: #4caf50; transition: width 1s linear, height 1s linear; }
+
+  /* screens */
+  .overlay { position: fixed; inset: 0; z-index: 25; display: none; flex-direction: column; align-items: center; overflow-y: auto; -webkit-overflow-scrolling: touch; background: #1e2a44; text-align: center;
+    padding: calc(16px + var(--st)) calc(16px + var(--sr)) calc(16px + var(--sb)) calc(16px + var(--sl)); }
   .overlay.show { display: flex; }
-  #start button, .big { font-size: 48px; padding: 24px 56px; border-radius: 28px; border: 0; background: #ffca28; color: #222; font-weight: 700; }
-  #q { font-size: 120px; font-weight: 800; letter-spacing: 8px; margin: 10px 0; }
-  #dots { font-size: 44px; min-height: 60px; margin-bottom: 20px; line-height: 1.2; }
-  #answers { display: flex; gap: 28px; flex-wrap: wrap; justify-content: center; }
-  #answers button { width: 150px; height: 150px; font-size: 90px; font-weight: 800; border-radius: 32px; border: 0; color: #fff; }
+  .overlay > * { flex-shrink: 0; }
+  .mid::before, .mid::after { content: ""; margin: auto; } /* centres, and still scrolls when too tall */
+  .pane { z-index: 10; left: var(--navL); bottom: var(--navB); padding-left: 16px; padding-bottom: 16px; }
+
+  #start .tv { font-size: min(90px, 22vh); line-height: 1.2; }
+  #startBtn { font-size: 48px; padding: 20px 56px; border-radius: 28px; border: 0; background: #ffca28; font-weight: 700; }
+  .note { font-size: 20px; color: #ffca28; max-width: 640px; }
+  .note:not(:empty) { margin: 16px 0; }
+
+  /* video cards */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 42%), 1fr)); gap: 14px; width: 100%; max-width: 1100px; }
+  .card { padding: 0; border: 3px solid transparent; background: #ffffff14; color: #fff; border-radius: 18px; overflow: hidden; text-align: left; }
+  .card.now { border-color: #ffca28; }
+  .card img { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; background: #0004; }
+  .card div { font-size: 16px; line-height: 1.35; margin: 8px 10px; height: 2.7em; overflow: hidden; }
+
+  #sbar { display: flex; gap: 10px; width: 100%; max-width: 900px; margin-bottom: 16px; }
+  #sq { flex: 1; min-width: 0; height: 56px; font-size: 22px; padding: 0 18px; border-radius: 18px; border: 0; }
+  #sGo { width: 68px; font-size: 26px; padding: 0; border-radius: 18px; border: 0; background: #ffca28; }
+
+  /* quiz */
+  #q { font-size: min(12vw, 22vh, 120px); font-weight: 800; letter-spacing: .04em; white-space: nowrap; line-height: 1.2; }
+  #dots { max-width: 100%; font-size: min(44px, 6.5vw, 9vh); margin: 8px 0 20px; line-height: 1.25; }
+  #answers { display: flex; gap: min(28px, 4vw); justify-content: center; }
+  #answers button { width: min(24vw, 30vh, 150px); height: min(24vw, 30vh, 150px); font-size: min(14vw, 18vh, 90px); padding: 0; font-weight: 800; border-radius: 22%; border: 0; color: #fff; }
   #answers button:nth-child(1) { background: #e53935; }
   #answers button:nth-child(2) { background: #1e88e5; }
   #answers button:nth-child(3) { background: #43a047; }
-  #again { margin-top: 28px; font-size: 32px; padding: 12px 32px; border-radius: 20px; border: 0; background: #ffffff33; color: #fff; }
+  #again { min-height: 48px; margin-top: 18px; font-size: 28px; padding: 8px 32px; border-radius: 20px; border: 0; background: #ffffff33; color: #fff; }
   .shake { animation: shake .4s; }
   @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-18px)} 75%{transform:translateX(18px)} }
-  #yay { font-size: 140px; display: none; }
-  #gear { position: fixed; top: 8px; right: 8px; width: 60px; height: 60px; z-index: 20; font-size: 34px; line-height: 1; padding: 0; border: 0; border-radius: 30px; background: #0008; color: #fff; opacity: .75; }
+  #yay { font-size: min(140px, 34vh); display: none; }
+
+  /* grown-ups */
   #gate, #settings { background: #222; z-index: 30; }
-  #gateQ { font-size: 56px; font-weight: 700; margin: 12px 0 20px; }
-  #gateA { width: 200px; font-size: 40px; padding: 10px; border-radius: 14px; border: 0; text-align: center; -webkit-user-select: text; user-select: text; }
-  #gate .row { display: flex; gap: 16px; margin-top: 24px; }
-  #gate button { font-size: 24px; padding: 12px 32px; border-radius: 14px; border: 0; }
-  #settings label { display: block; font-size: 20px; margin: 12px 0 4px; text-align: left; width: min(600px, 90vw); }
-  #settings input, #settings select { width: min(600px, 90vw); font-size: 20px; padding: 10px; border-radius: 10px; border: 0; -webkit-user-select: text; user-select: text; }
-  #settings .row { display: flex; gap: 16px; margin-top: 24px; }
-  #settings button { font-size: 22px; padding: 12px 28px; border-radius: 14px; border: 0; }
-  #searchBtn { position: fixed; top: 12px; left: 12px; z-index: 8; font-size: 40px; width: 76px; height: 76px; border-radius: 38px; border: 0; background: #ffca28; }
-  #search { justify-content: flex-start; background: #1e2a44; overflow-y: auto; }
-  /* margin keeps the bar below #gear, which would swallow taps on #sBack */
-  #sbar { display: flex; gap: 12px; width: min(900px, 94vw); margin-top: 56px; }
-  #sq { flex: 1; font-size: 30px; padding: 14px 20px; border-radius: 20px; border: 0; -webkit-user-select: text; user-select: text; }
-  #sbar button { font-size: 30px; padding: 0 24px; border-radius: 20px; border: 0; background: #ffca28; }
-  #results { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; width: min(1100px, 96vw); margin-top: 20px; }
-  .card { background: #ffffff14; border-radius: 18px; overflow: hidden; text-align: left; }
-  .card img { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; }
-  .card div { font-size: 18px; padding: 8px 10px; height: 3.2em; overflow: hidden; }
-  #smsg { font-size: 22px; margin-top: 16px; color: #ffca28; }
-  #msg { font-size: 22px; margin-top: 18px; color: #ffca28; max-width: 80vw; }
+  h2 { margin: 8px 0 12px; }
+  #gateQ { font-size: 48px; font-weight: 700; margin-bottom: 14px; white-space: nowrap; }
+  #gateA { width: 160px; height: 60px; font-size: 34px; border-radius: 14px; border: 0; text-align: center; }
+  .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 20px; }
+  .row button { min-height: 50px; font-size: 19px; padding: 8px 22px; border-radius: 14px; border: 0; background: #eee; }
+  .row button.go { background: #4caf50; color: #fff; }
+  #settings label { display: block; font-size: 17px; margin: 12px 0 5px; text-align: left; width: 100%; max-width: 600px; }
+  #settings input, #settings select { width: 100%; max-width: 600px; height: 48px; font-size: 18px; padding: 0 12px; border-radius: 10px; border: 0; background: #fff; color: #222; }
+  #settings { padding-bottom: 0; }
+  #settings .row { position: sticky; bottom: 0; width: 100%; padding: 12px 0 calc(12px + var(--sb)); background: #222; }
+
+  /* upright: video on top, more videos underneath */
+  @media (orientation: portrait) {
+    #wrap { bottom: auto; height: var(--videoH); }
+    #next { position: fixed; display: block; top: calc(var(--st) + var(--videoH)); left: 0; right: 0; bottom: var(--navB); overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px; }
+    #next .grid { margin: 0 auto; }
+  }
+  /* phone sideways: nav on the left, video uses the full height */
+  @media (orientation: landscape) and (max-height: 500px) {
+    :root { --navB: 0px; --navL: calc(80px + var(--sl)); }
+    #nav { right: auto; top: 0; width: var(--navL); height: auto; flex-direction: column; gap: 0; padding: 6px 8px calc(6px + var(--sb)) calc(4px + var(--sl)); }
+    #nav button { max-height: 84px; font-size: 12px; margin: 1px 0; }
+    #nav span { font-size: 24px; line-height: 1.2; }
+    #bar { left: auto; right: 0; top: auto; bottom: 0; width: 4px; height: var(--p, 0%); }
+    .pane { padding-bottom: calc(16px + var(--sb)); }
+    /* one line, so the number keyboard doesn't cover OK */
+    #gate { flex-direction: row; flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: 10px 16px; }
+    #gate h2 { width: 100%; margin: 0; font-size: 18px; }
+    #gateQ { font-size: 36px; margin: 0; }
+    #gateA { width: 110px; height: 50px; }
+    #gate .row { margin: 0; flex-wrap: nowrap; }
+    #quiz { padding-top: 8px; padding-bottom: calc(8px + var(--sb)); }
+    #dots { margin: 4px 0 10px; }
+    #again { margin-top: 10px; font-size: 22px; }
+  }
 </style>
 </head>
 <body>
 <div id="wrap"><div id="player"></div></div>
-<div id="bar"></div>
-<button id="gear" aria-label="Parent settings">⚙️</button>
+<div id="next"><div id="nextGrid" class="grid"></div></div>
 
-<div id="start" class="overlay show">
-  <div style="font-size:90px">📺</div>
-  <button id="startBtn">▶</button>
-  <div id="msg"></div>
+<div id="nav">
+  <button id="navWatch"><span>📺</span>Watch</button>
+  <button id="navList"><span>🎬</span>My videos</button>
+  <button id="navSearch"><span>🔍</span>Search</button>
+  <button id="gear" aria-label="Parent settings"><span>⚙️</span>Parents</button>
+  <div id="bar"></div>
 </div>
 
-<button id="searchBtn">🔍</button>
-<div id="search" class="overlay">
-  <div id="sbar"><input id="sq" placeholder="🔍" enterkeyhint="search"><button id="sGo">🔍</button><button id="sBack">▶</button></div>
-  <div id="smsg"></div>
-  <div id="results"></div>
+<div id="start" class="overlay pane mid">
+  <div class="tv">📺</div>
+  <button id="startBtn" aria-label="Play">▶</button>
+  <div id="msg" class="note"></div>
 </div>
 
-<div id="quiz" class="overlay">
+<div id="list" class="overlay pane">
+  <div id="lmsg" class="note"></div>
+  <div id="listGrid" class="grid"></div>
+</div>
+
+<div id="search" class="overlay pane">
+  <div id="sbar"><input id="sq" placeholder="Search" enterkeyhint="search" autocomplete="off"><button id="sGo" aria-label="Search">🔍</button></div>
+  <div id="smsg" class="note"></div>
+  <div id="results" class="grid"></div>
+</div>
+
+<div id="quiz" class="overlay mid">
   <div id="q"></div>
   <div id="dots"></div>
   <div id="answers"></div>
@@ -83,25 +152,25 @@
   <div id="gateQ"></div>
   <input id="gateA" inputmode="numeric" autocomplete="off" maxlength="3">
   <div class="row">
-    <button id="gateOk" style="background:#4caf50;color:#fff">OK</button>
+    <button id="gateOk" class="go">OK</button>
     <button id="gateCancel">Cancel</button>
   </div>
 </div>
 
-<div id="settings" class="overlay">
+<div id="settings" class="overlay mid">
   <h2>Parent settings</h2>
   <label>YouTube playlist link or ID (or video links, one per line)</label>
   <input id="sList" placeholder="https://www.youtube.com/playlist?list=...">
   <label>Minutes of watching between quizzes</label>
   <input id="sMin" type="number" min="1" max="60">
-  <label>YouTube API key (for search; stays on this iPad only)</label>
+  <label>YouTube API key (for search; stays on this device only)</label>
   <input id="sKey" placeholder="AIza...">
   <label>Voice</label>
   <select id="sLang"><option value="off">Off (written only)</option><option value="zh-TW">中文</option><option value="en-US">English</option></select>
   <label>Quiz type</label>
   <select id="sOps"><option value="both">+ and −</option><option value="add">+ only</option><option value="sub">− only</option></select>
   <div class="row">
-    <button id="sSave" style="background:#4caf50;color:#fff">Save</button>
+    <button id="sSave" class="go">Save</button>
     <button id="sQuiz">Test quiz</button>
     <button id="sReset">Reset timer</button>
     <button id="sClose">Close</button>
@@ -109,7 +178,7 @@
 </div>
 
 <script>
-// ---------- settings (stored on the iPad) ----------
+// ---------- settings (stored on this device) ----------
 const DEF = { list: "", apiKey: "", minutes: 10, lang: "off", ops: "both" };
 let cfg = Object.assign({}, DEF, JSON.parse(localStorage.getItem("ntv_cfg") || "{}"));
 const save = () => localStorage.setItem("ntv_cfg", JSON.stringify(cfg));
@@ -143,10 +212,15 @@ window.onYouTubeIframeAPIReady = () => {
     width: "100%", height: "100%",
     playerVars: { playsinline: 1, fs: 0, rel: 0, modestbranding: 1, disablekb: 1, iv_load_policy: 3 },
     events: {
-      onReady: () => { ready = true; },
+      onReady: () => {
+        ready = true; $("msg").textContent = "";
+        const src = parseList(cfg.list);
+        if (src && src.playlist && !started) player.cuePlaylist({ listType: "playlist", list: src.playlist }); // fills "My videos"
+      },
       onStateChange: e => {
         if (e.data === YT.PlayerState.PLAYING) startTick(); else stopTick();
-        if (e.data === YT.PlayerState.ENDED && single) showUpNext();
+        if (e.data === YT.PlayerState.PLAYING || e.data === YT.PlayerState.CUED) refreshLists();
+        if (e.data === YT.PlayerState.ENDED && single) setView("search"); // choose the next one
       },
       onError: () => { // video can't be embedded: skip to the next one
         setTimeout(() => { try { player.nextVideo(); } catch (_) {} }, 800);
@@ -155,16 +229,78 @@ window.onYouTubeIframeAPIReady = () => {
   });
 };
 
-let single = false; // true when playing one video picked from search
-function loadList() {
-  single = false;
+let single = null; // id of the video picked from search, or null while the playlist plays
+let started = false; // a video has been chosen, so the start screen is done
+let listIds = []; // videos in the parent's playlist
+function loadList(index = 0) {
   const src = parseList(cfg.list);
-  if (!src) { $("msg").textContent = "Parent: tap ⚙️ at the top right to add a playlist."; return false; }
-  if (src.playlist) player.loadPlaylist({ listType: "playlist", list: src.playlist });
-  else player.loadPlaylist(src.videos);
+  if (!src) return false;
+  single = null; started = true;
+  if (src.playlist) player.loadPlaylist({ listType: "playlist", list: src.playlist, index });
+  else player.loadPlaylist(src.videos, index);
   player.setLoop(true);
   return true;
 }
+
+// ---------- screens: watch, list (my videos), search ----------
+let view = "watch";
+function setView(v) {
+  view = v;
+  if (v !== "watch") { stopTick(); try { player.pauseVideo(); } catch (_) {} }
+  show("start", v === "watch" && !started);
+  show("list", v === "list"); show("search", v === "search");
+  for (const [id, name] of [["navWatch", "watch"], ["navList", "list"], ["navSearch", "search"]]) $(id).classList.toggle("on", v === name);
+  if (v === "search") $("smsg").textContent = cfg.apiKey ? "" : "Grown-ups: tap ⚙️ Parents and add a YouTube API key to search.";
+  refreshLists();
+}
+function resumeWatching() { if (started && view === "watch") { try { player.playVideo(); } catch (_) {} } }
+
+function drawCards(box, items) {
+  const key = items.map(i => i.id).join();
+  if (box.dataset.key !== key) { // redraw only on change, to keep the scroll position
+    box.dataset.key = key; box.innerHTML = "";
+    for (const it of items) {
+      const c = document.createElement("button"); c.className = "card";
+      const img = document.createElement("img"); img.loading = "lazy"; img.alt = ""; img.src = it.img;
+      c.append(img);
+      if (it.title) { const t = document.createElement("div"); t.textContent = it.title; c.append(t); }
+      c.onclick = it.play;
+      box.appendChild(c);
+    }
+  }
+  items.forEach((it, i) => box.children[i].classList.toggle("now", it.now));
+}
+function refreshLists() {
+  const src = parseList(cfg.list);
+  if (src && src.videos) listIds = src.videos;
+  else if (src && !single) { try { const ids = player.getPlaylist(); if (ids && ids.length) listIds = ids; } catch (_) {} }
+  let at = -1;
+  if (started && !single) { try { at = player.getPlaylistIndex(); } catch (_) {} }
+  const mine = listIds.map((id, i) => ({ id, img: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`, now: i === at, play: () => playFromList(i) }));
+  const found = lastResults.map(it => ({ id: it.id.videoId, title: plain(it.snippet.title), img: (it.snippet.thumbnails.medium || it.snippet.thumbnails.default).url,
+    now: it.id.videoId === single, play: () => playFromSearch(it.id.videoId) }));
+  drawCards($("listGrid"), mine);
+  drawCards($("results"), found);
+  drawCards($("nextGrid"), single ? found : mine);
+  $("lmsg").textContent = mine.length ? "" : !src ? "Grown-ups: tap ⚙️ Parents to add a playlist." : ready ? "Tap 📺 Watch to start your videos." : "Loading…";
+}
+function playFromList(i) {
+  if (!ready) return;
+  if (started && !single) player.playVideoAt(i); else loadList(i);
+  setView("watch");
+}
+function playFromSearch(id) {
+  if (!ready) return;
+  single = id; started = true;
+  player.loadVideoById(id);
+  setView("watch");
+}
+$("navWatch").onclick = () => {
+  if (!started && view === "watch") { start(); return; }
+  if (view !== "watch") { setView("watch"); resumeWatching(); }
+};
+$("navList").onclick = () => setView("list");
+$("navSearch").onclick = () => { setView("search"); if (cfg.apiKey && !lastResults.length) $("sq").focus(); };
 
 function startTick() {
   if (tick) return;
@@ -176,7 +312,7 @@ function startTick() {
   }, 1000);
 }
 function stopTick() { clearInterval(tick); tick = null; }
-function updateBar() { $("bar").style.width = Math.min(100, watched / (cfg.minutes * 60) * 100) + "vw"; }
+function updateBar() { $("bar").style.setProperty("--p", Math.min(100, watched / (cfg.minutes * 60) * 100) + "%"); }
 
 // ---------- speech ----------
 const ZH = ["零","一","二","三","四","五","六","七","八","九","十"];
@@ -214,6 +350,7 @@ function askQuiz() {
     ? "🍎".repeat(cur.a) + "  ＋  " + "🍎".repeat(cur.b)
     : "🍎".repeat(cur.a - cur.b) + "❌".repeat(cur.b);
   $("yay").style.display = "none";
+  $("again").style.display = cfg.lang === "off" ? "none" : "";
   $("answers").style.display = "flex";
   $("answers").innerHTML = "";
   for (const c of cur.choices) {
@@ -228,11 +365,11 @@ function askQuiz() {
 
 function answer(c, btn) {
   if (c === cur.ans) {
-    $("answers").style.display = "none";
+    $("answers").style.display = "none"; $("again").style.display = "none";
     $("yay").style.display = "block";
     say(cfg.lang.startsWith("zh") ? `答對了！是${ZH[cur.ans]}！` : `Yes! It's ${cur.ans}!`);
     watched = 0; localStorage.setItem("ntv_watched", 0); updateBar();
-    setTimeout(() => { show("quiz", false); try { player.playVideo(); } catch (_) {} }, 2200);
+    setTimeout(() => { show("quiz", false); resumeWatching(); }, 2200);
   } else {
     btn.classList.remove("shake"); void btn.offsetWidth; btn.classList.add("shake");
     say(cfg.lang.startsWith("zh") ? "再試一次" : "Try again");
@@ -243,15 +380,11 @@ $("again").onclick = () => cur && sayQuestion(cur.a, cur.op === "+" ? "+" : "-",
 
 // ---------- search all of YouTube (strict SafeSearch, embeddable only) ----------
 let lastResults = [];
-function openSearch() {
-  stopTick(); try { player.pauseVideo(); } catch (_) {}
-  show("search", true);
-  if (!cfg.apiKey) $("smsg").textContent = "Parent: add a YouTube API key in settings (tap ⚙️ at the top right).";
-}
+const plain = t => t.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
 async function doSearch() {
   const q = $("sq").value.trim();
   if (!q || !cfg.apiKey) return;
-  $("smsg").textContent = "…"; $("results").innerHTML = "";
+  $("sq").blur(); $("smsg").textContent = "…"; lastResults = []; refreshLists();
   const url = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=24"
     + "&safeSearch=strict&videoEmbeddable=true&videoSyndicated=true&q=" + encodeURIComponent(q)
     + "&key=" + encodeURIComponent(cfg.apiKey);
@@ -260,51 +393,25 @@ async function doSearch() {
     if (data.error) { $("smsg").textContent = "Search error: " + data.error.message; return; }
     lastResults = data.items || [];
     $("smsg").textContent = lastResults.length ? "" : "Nothing found";
-    renderResults();
+    refreshLists(); $("search").scrollTop = 0;
   } catch (e) { $("smsg").textContent = "Search failed: " + e.message; }
 }
-function renderResults() {
-  $("results").innerHTML = "";
-  for (const it of lastResults) {
-    const id = it.id.videoId, sn = it.snippet;
-    const c = document.createElement("div"); c.className = "card";
-    const img = document.createElement("img"); img.src = (sn.thumbnails.medium || sn.thumbnails.default).url;
-    const t = document.createElement("div"); t.textContent = sn.title.replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&amp;/g,"&");
-    c.append(img, t);
-    c.onclick = () => { single = true; player.loadVideoById(id); show("search", false); show("start", false); };
-    $("results").appendChild(c);
-  }
-}
-// Up next: thumbnails of the last search, or of the playlist
-function showUpNext() {
-  openSearch();
-  if (lastResults.length) { renderResults(); return; }
-  let ids = [];
-  try { ids = player.getPlaylist() || []; } catch (_) {}
-  $("results").innerHTML = "";
-  ids.forEach((id, i) => {
-    const c = document.createElement("div"); c.className = "card";
-    const img = document.createElement("img"); img.src = `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
-    c.append(img);
-    c.onclick = () => { player.playVideoAt(i); show("search", false); };
-    $("results").appendChild(c);
-  });
-}
-$("searchBtn").onclick = () => { if (!$("quiz").classList.contains("show")) showUpNext(); };
 $("sGo").onclick = doSearch;
-$("sq").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("sq").blur(); doSearch(); } });
-$("sBack").onclick = () => { show("search", false); try { player.playVideo(); } catch (_) {} };
+$("sq").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); doSearch(); } });
 
 // ---------- start (first tap also unlocks sound on iPad) ----------
-$("startBtn").onclick = () => {
+function start() {
   say(" ");
   if (!ready) { $("msg").textContent = "Loading… tap again in a moment."; return; }
-  if (!parseList(cfg.list)) { show("start", false); openSearch(); return; }
-  loadList();
-  show("start", false);
-  updateBar();
+  if (!loadList()) {
+    if (cfg.apiKey) setView("search");
+    else $("msg").textContent = "Grown-ups: tap ⚙️ Parents to add a playlist.";
+    return;
+  }
+  setView("watch");
   if (watched >= cfg.minutes * 60) setTimeout(askQuiz, 1500);
-};
+}
+$("startBtn").onclick = start;
 
 // ---------- parent settings: gear, then a times-table question ----------
 let gateAns = null, resumeAfter = false; // resumeAfter: a video was playing when the gear was tapped
@@ -332,16 +439,22 @@ function openSettings() {
   show("settings", true);
 }
 $("sSave").onclick = () => {
-  cfg.list = $("sList").value.trim(); cfg.apiKey = $("sKey").value.trim();
+  const list = $("sList").value.trim(), changed = list !== cfg.list;
+  cfg.list = list; cfg.apiKey = $("sKey").value.trim();
   cfg.minutes = Math.max(1, Number($("sMin").value) || 10);
   cfg.lang = $("sLang").value; cfg.ops = $("sOps").value;
-  save(); show("settings", false);
-  $("smsg").textContent = "";
-  if (ready && loadList()) { show("start", false); show("search", false); show("quiz", false); }
+  save(); show("settings", false); updateBar();
+  $("msg").textContent = "";
+  if (changed) listIds = [];
+  if (changed && ready && loadList()) setView("watch"); // same playlist: carry on where it was
+  else { setView(view); resumeVideo(); }
 };
 $("sQuiz").onclick = () => { show("settings", false); askQuiz(); };
 $("sReset").onclick = () => { watched = 0; localStorage.setItem("ntv_watched", 0); updateBar(); };
 $("sClose").onclick = () => { show("settings", false); resumeVideo(); };
+
+updateBar();
+setView("watch");
 </script>
 </body>
 </html>
