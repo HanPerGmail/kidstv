@@ -40,6 +40,13 @@
   #nav.soon #bar { background: #ff7043; }
   #nav.soon #navWatch span { animation: count 1s infinite; }
 
+  /* watching sideways: the video takes the screen. This button brings the menu back, and its ring is the quiz timer.
+     It has its own strip, because YouTube allows nothing in front of its player. */
+  #menuBtn { display: none; position: absolute; z-index: 20; width: 48px; height: 48px; padding: 4px; border: 0; border-radius: 50%; background: conic-gradient(#4caf50 var(--p, 0%), #444 0); }
+  #menuBtn span { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: 50%; background: #16203a; color: #fff; font-size: 20px; font-weight: 700; }
+  #menuBtn.soon { background: conic-gradient(#ff7043 var(--p, 0%), #444 0); }
+  #menuBtn.soon span { background: #ffca28; color: #222; animation: count 1s infinite; }
+
   /* screens */
   .overlay { position: absolute; inset: 0; z-index: 25; display: none; flex-direction: column; align-items: center; overflow-y: auto; -webkit-overflow-scrolling: touch; background: #1e2a44; text-align: center;
     padding: calc(16px + var(--st)) calc(16px + var(--sr)) calc(16px + var(--sb)) calc(16px + var(--sl)); }
@@ -135,6 +142,20 @@
     #dots { margin: 4px 0 10px; }
     #again { margin-top: 10px; font-size: 22px; }
   }
+  /* tablet: a strip under the video */
+  @media (orientation: landscape) {
+    :root.full { --navB: calc(60px + var(--sb)); }
+    .full #nav { display: none; }
+    .full #menuBtn { display: block; left: calc(16px + var(--sl)); bottom: calc(6px + var(--sb)); }
+  }
+  /* phone: a strip on the left; equal space on both sides when the screen is wider than the video */
+  @media (orientation: landscape) and (max-height: 500px) {
+    :root { --side: calc((100vw - 100vh * 16 / 9) / 2); }
+    @supports (height: 100dvh) { :root { --side: calc((100vw - 100dvh * 16 / 9) / 2); } }
+    :root.full { --navB: 0px; --navL: max(60px, var(--side)); }
+    .full #wrap { top: 0; right: max(0px, var(--side)); }
+    .full #menuBtn { left: calc((var(--navL) - 48px) / 2); bottom: 24px; }
+  }
 </style>
 </head>
 <body>
@@ -148,6 +169,8 @@
   <button id="gear" aria-label="Parent settings"><span>⚙️</span>Parents</button>
   <div id="bar"></div>
 </div>
+
+<button id="menuBtn" aria-label="Menu"><span>☰</span></button>
 
 <div id="start" class="overlay pane mid">
   <div class="tv">📺</div>
@@ -335,8 +358,15 @@ function setView(v) {
   show("list", v === "list"); show("search", v === "search");
   for (const [id, name] of [["navWatch", "watch"], ["navList", "list"], ["navSearch", "search"]]) $(id).classList.toggle("on", v === name);
   if (v === "search") $("smsg").textContent = cfg.apiKey ? "" : "Grown-ups: tap ⚙️ Parents and add a YouTube API key to search.";
-  refreshLists(); updateBar();
+  refreshLists(); updateBar(); openMenu(false);
 }
+let menuTimer = null;
+function openMenu(on) { // only matters sideways; upright the menu always shows
+  clearTimeout(menuTimer);
+  document.documentElement.classList.toggle("full", view === "watch" && started && !on);
+  if (on) menuTimer = setTimeout(() => openMenu(false), 6000);
+}
+$("menuBtn").onclick = () => openMenu(true);
 function resumeWatching() { if (started && view === "watch") { try { player.playVideo(); } catch (_) {} } }
 
 function drawCards(box, items) {
@@ -417,7 +447,7 @@ function playFromSearch(id) {
 }
 $("navWatch").onclick = () => {
   if (!started && view === "watch") { start(); return; }
-  if (view !== "watch") { setView("watch"); resumeWatching(); }
+  if (view !== "watch") { setView("watch"); resumeWatching(); } else openMenu(false);
 };
 $("navList").onclick = () => setView("list");
 $("navSearch").onclick = () => { setView("search"); if (cfg.apiKey && !lastResults.length && !$("picks").children.length) $("sq").focus(); };
@@ -436,9 +466,11 @@ function updateBar() {
   // the last 30 seconds before a quiz show on the Watch button, as nothing may cover YouTube's player
   const left = cfg.minutes * 60 - watched, soon = started && view === "watch" && left <= 30;
   $("nav").classList.toggle("soon", soon);
+  $("menuBtn").classList.toggle("soon", soon);
+  $("menuBtn").firstChild.textContent = soon ? Math.max(0, left) : "☰";
   $("navWatch").firstChild.textContent = soon ? "🍎" : "📺";
   $("navWatch").lastChild.data = soon ? "Quiz in " + Math.max(0, left) : "Watch";
-  $("bar").style.setProperty("--p", Math.min(100, watched / (cfg.minutes * 60) * 100) + "%");
+  document.documentElement.style.setProperty("--p", Math.min(100, watched / (cfg.minutes * 60) * 100) + "%");
 }
 
 // ---------- speech ----------
