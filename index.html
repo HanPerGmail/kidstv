@@ -265,7 +265,11 @@ if (!localStorage.getItem("ntv_numbers")) { // once: give devices with saved set
 let watched = Number(localStorage.getItem("ntv_watched") || 0); // seconds since last quiz
 
 const $ = id => document.getElementById(id);
-const show = (id, on) => $(id).classList.toggle("show", on);
+function show(id, on) {
+  $(id).classList.toggle("show", on);
+  // YouTube allows nothing in front of its player, so hide it whenever another screen is open
+  $("wrap").style.visibility = document.querySelector(".overlay.show") ? "hidden" : "";
+}
 
 // ---------- parse playlist / video links ----------
 function parseList(text) {
