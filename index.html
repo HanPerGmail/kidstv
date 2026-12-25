@@ -225,6 +225,7 @@
   <h2>Parent settings</h2>
   <label>YouTube playlist link or ID (or video links, one per line)</label>
   <input id="sList" placeholder="https://www.youtube.com/playlist?list=...">
+  <div id="listNote" class="hint"></div>
   <label>Minutes of watching between quizzes</label>
   <input id="sMin" type="number" min="1" max="60">
   <label>YouTube API key (for search; stays on this device only)</label>
@@ -263,11 +264,7 @@ if (!localStorage.getItem("ntv_numbers")) { // once: give devices with saved set
 let watched = Number(localStorage.getItem("ntv_watched") || 0); // seconds since last quiz
 
 const $ = id => document.getElementById(id);
-function show(id, on) {
-  $(id).classList.toggle("show", on);
-  // YouTube allows nothing in front of its player, so hide it whenever another screen is open
-  $("wrap").style.visibility = document.querySelector(".overlay.show") ? "hidden" : "";
-}
+const show = (id, on) => $(id).classList.toggle("show", on);
 
 // ---------- parse playlist / video links ----------
 function parseList(text) {
@@ -321,12 +318,12 @@ window.onYouTubeIframeAPIReady = () => {
         if (src && src.playlist && !started) player.cuePlaylist({ listType: "playlist", list: src.playlist }); // fills "My videos"
       },
       onStateChange: e => {
-        if (e.data === YT.PlayerState.PLAYING) startTick(); else stopTick();
+        if (e.data === YT.PlayerState.PLAYING) { startTick(); videoProblem = ""; clearTimeout(startCheck); } else stopTick();
         if (e.data === YT.PlayerState.PLAYING && started && !single) rememberVideo();
         if (e.data === YT.PlayerState.PLAYING || e.data === YT.PlayerState.CUED) refreshLists();
         if (e.data === YT.PlayerState.ENDED && single) setView("search"); // choose the next one
       },
-      onError: () => { // video can't be embedded: skip to the next one
+      onError: e => { videoError(e.data); // video can't be embedded: skip to the next one
         if (single) { // picked from search, so there is no next one: choose again
           const bad = single;
           single = null; started = false;
@@ -357,6 +354,22 @@ function lastIndex() { // where to continue; the parent may have reordered or ch
     return listIds.length ? Math.max(0, listIds.indexOf(last.id)) : last.i;
   } catch (_) { return 0; }
 }
+let videoProblem = ""; // why the last video didn't play, for grown-ups, shown in settings
+let startCheck = null;
+function videoError(code) {
+  clearTimeout(startCheck);
+  videoProblem = "Video problem: " + ({ 2: "the link isn't valid", 5: "YouTube's player failed", 100: "the video was removed or is private",
+    101: "its owner doesn't allow it outside YouTube", 150: "its owner doesn't allow it outside YouTube",
+    153: "YouTube couldn't tell which site is asking" }[code] || "unknown") + ` (code ${code}).`;
+}
+function expectVideo() { // call after asking for a video to play
+  clearTimeout(startCheck);
+  startCheck = setTimeout(() => {
+    if (view !== "watch" || document.querySelector(".overlay.show")) return;
+    let st = "?"; try { st = player.getPlayerState(); } catch (_) {}
+    if (st !== 1 && st !== 2) videoProblem = `Video problem: it didn't start within 8 seconds (state ${st}).`;
+  }, 8000);
+}
 function loadList(index = lastIndex()) {
   const src = parseList(cfg.list);
   if (!src) return false;
@@ -364,6 +377,7 @@ function loadList(index = lastIndex()) {
   if (src.playlist) player.loadPlaylist({ listType: "playlist", list: src.playlist, index });
   else player.loadPlaylist(src.videos, index);
   player.setLoop(true);
+  expectVideo();
   return true;
 }
 
@@ -456,13 +470,14 @@ async function loadTitles() {
 }
 function playFromList(i) {
   if (!ready) { pending = () => playFromList(i); return; }
-  if (started && !single) player.playVideoAt(i); else loadList(i);
+  if (started && !single) (player.playVideoAt(i), expectVideo()); else loadList(i);
   setView("watch");
 }
 function playFromSearch(id) {
   if (!ready) { pending = () => playFromSearch(id); return; }
   single = id; started = true;
   player.loadVideoById(id);
+  expectVideo();
   setView("watch");
 }
 $("navWatch").onclick = () => {
@@ -686,7 +701,7 @@ function calm() { closing = false; $("sNote").textContent = ""; $("sClose").text
 for (const id of FIELDS) $(id).addEventListener("input", calm);
 function openSettings() {
   $("sList").value = cfg.list; $("sKey").value = cfg.apiKey; $("sMin").value = cfg.minutes; $("sLang").value = cfg.lang; $("sOps").value = cfg.ops; $("sSearch").value = cfg.search; $("sPicks").value = cfg.picks;
-  $("keyNote").textContent = searchProblem;
+  $("keyNote").textContent = searchProblem; $("listNote").textContent = videoProblem;
   calm(); openState = formState();
   show("settings", true);
 }
@@ -775,12 +790,13 @@ $("sTap").onclick = () => {
   let last = "tap anywhere", count = 0, turns = 0;
   const draw = () => {
     const v = window.visualViewport || {}, d = document.documentElement, r = $("nav").getBoundingClientRect(), c = getComputedStyle(probe), f = Math.round;
-    info.textContent = ["TAP TEST 25 Dec C   turns " + turns,
+    info.textContent = ["TAP TEST 25 Dec D   turns " + turns,
       `window ${innerWidth}x${innerHeight}  screen ${screen.width}x${screen.height}`,
       `page ${d.clientHeight}/${d.scrollHeight}  scroll ${f(scrollY)}`,
       `visual ${f(v.height)} top ${f(v.offsetTop)} page ${f(v.pageTop)}`,
       `safe ${c.paddingTop} ${c.paddingRight} ${c.paddingBottom} ${c.paddingLeft}`,
       `buttons ${f(r.top)}-${f(r.bottom)}  app ${navigator.standalone ? "icon" : "browser"}`,
+      `video ${player && player.getPlayerState ? player.getPlayerState() : "none"} ${videoProblem}`,
       `tap ${count}: ${last}`].join("\n");
   };
   document.addEventListener("touchstart", e => {
