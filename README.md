@@ -82,7 +82,8 @@ To finish, triple-click again and enter the passcode.
 | --- | --- |
 | "Search is resting" | Open ⚙️ Parents. The reason is shown under the API key. |
 | My videos is empty | Check the playlist link, and that the playlist is Public or Unlisted. |
-| "Can't reach YouTube" | Check the internet connection, then tap **Try again**. |
+| "Can't reach YouTube" | Check the internet connection, then tap **Try again**. If search works but videos don't, the device is probably blocking youtube.com. Check **Settings > Screen Time**, including any limit on YouTube. Allowing youtube.com also lets it open in Safari, so use Guided Access too. |
+| A video doesn't play | Open ⚙️ Parents. The reason is shown under the playlist link. |
 | An update hasn't appeared | Close Kids TV fully and reopen it. It can take about 10 minutes. |
 
 ## Host your own copy

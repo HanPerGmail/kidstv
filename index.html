@@ -57,6 +57,7 @@
   .mid::before, .mid::after { content: ""; margin: auto; } /* centres, and still scrolls when too tall */
   .pane { z-index: 10; left: var(--navL); bottom: var(--navB); padding-left: 16px; padding-bottom: 16px; }
 
+  #msg { white-space: pre-line; }
   #start .tv { font-size: min(90px, 22vh); line-height: 1.2; }
   #startBtn { font-size: 48px; padding: 20px 56px; border-radius: 28px; border: 0; background: #ffca28; font-weight: 700; }
   .note { font-size: 20px; color: #ffca28; max-width: 640px; }
@@ -283,6 +284,7 @@ function parseList(text) {
 // ---------- YouTube player ----------
 let player, ready = false, tick = null;
 let pending = null; // what was tapped before YouTube finished loading
+let videoProblem = "";
 let slow = false; // YouTube hasn't answered, so offer to try again
 let slowTimer = null;
 function loadYouTube() {
@@ -292,30 +294,46 @@ function loadYouTube() {
   try { delete window.YT; delete window.YTConfig; } catch (_) {} // or YouTube's script thinks it is still loading
   const tag = document.createElement("script");
   tag.src = "https://www.youtube.com/iframe_api";
-  tag.onerror = () => { if (!ready) { slow = true; showSlow(); } };
+  tag.onerror = noAnswer;
   document.head.appendChild(tag);
-  slowTimer = setTimeout(() => { if (!ready) { slow = true; showSlow(); } }, 10000);
+  slowTimer = setTimeout(noAnswer, 10000); // if it answers later after all, onReady clears the message
+}
+function noAnswer() {
+  if (ready) return;
+  slow = true;
+  videoProblem = window.YT && window.YT.Player ? "Video problem: YouTube's player loaded but didn't answer (www.youtube.com)."
+    : "Video problem: YouTube's player couldn't be loaded from www.youtube.com.";
+  showSlow();
 }
 function showSlow() {
   $("retry").style.display = slow ? "block" : "none";
-  $("msg").textContent = slow ? "📡 Can't reach YouTube. Is the internet on?" : pending ? "Loading…" : "";
+  $("msg").textContent = slow ? "📡 Can't reach YouTube.\nGrown-ups: if the internet is on, youtube.com may be blocked on this device. Check Screen Time." : pending ? "Loading…" : "";
   if (listIds.length === 0) refreshLists();
 }
 $("retry").onclick = loadYouTube;
 window.addEventListener("online", () => { if (!ready && slow) loadYouTube(); });
 
 window.onYouTubeIframeAPIReady = () => {
-  if (player) return; // a slow first load finished after a retry
+  if (!player) makePlayer(); // there is one already if a slow first load finishes after a retry
+};
+// A player that starts out empty may ignore the first video it is given on an iPad. So when nothing has been
+// loaded yet, the first video gets a new player that is built with it, right inside the tap.
+let blank = true;
+function makePlayer(first) { // first: { videoId, vars, then } to play at once
+  blank = !first;
+  if (player) { ready = false; try { player.destroy(); } catch (_) {} }
+  if (!$("player")) { const d = document.createElement("div"); d.id = "player"; $("wrap").appendChild(d); }
   player = new YT.Player("player", {
-    width: "100%", height: "100%",
-    playerVars: { playsinline: 1, fs: 0, rel: 0, modestbranding: 1, disablekb: 1, iv_load_policy: 3 },
+    width: "100%", height: "100%", ...(first && first.videoId ? { videoId: first.videoId } : {}),
+    playerVars: { ...(first ? { autoplay: 1, ...first.vars } : {}), playsinline: 1, fs: 0, rel: 0, modestbranding: 1, disablekb: 1, iv_load_policy: 3 },
     events: {
       onReady: () => {
-        ready = true; slow = false; clearTimeout(slowTimer); showSlow(); $("msg").textContent = "";
+        ready = true; if (slow) videoProblem = ""; slow = false; clearTimeout(slowTimer); showSlow(); $("msg").textContent = "";
         loadTitles();
+        if (first) { try { if (first.then) first.then(); if (!pending) resumeWatching(); } catch (_) {} }
         if (pending) { const go = pending; pending = null; go(); return; }
         const src = parseList(cfg.list);
-        if (src && src.playlist && !started) player.cuePlaylist({ listType: "playlist", list: src.playlist }); // fills "My videos"
+        if (src && src.playlist && !started) { blank = false; player.cuePlaylist({ listType: "playlist", list: src.playlist }); } // fills "My videos"
       },
       onStateChange: e => {
         if (e.data === YT.PlayerState.PLAYING) { startTick(); videoProblem = ""; clearTimeout(startCheck); } else stopTick();
@@ -323,6 +341,7 @@ window.onYouTubeIframeAPIReady = () => {
         if (e.data === YT.PlayerState.PLAYING || e.data === YT.PlayerState.CUED) refreshLists();
         if (e.data === YT.PlayerState.ENDED && single) setView("search"); // choose the next one
       },
+      onAutoplayBlocked: () => { clearTimeout(startCheck); videoProblem = "Video problem: this device didn't let the video start by itself. Tap YouTube's play button on the video."; },
       onError: e => { videoError(e.data); // video can't be embedded: skip to the next one
         if (single) { // picked from search, so there is no next one: choose again
           const bad = single;
@@ -354,7 +373,7 @@ function lastIndex() { // where to continue; the parent may have reordered or ch
     return listIds.length ? Math.max(0, listIds.indexOf(last.id)) : last.i;
   } catch (_) { return 0; }
 }
-let videoProblem = ""; // why the last video didn't play, for grown-ups, shown in settings
+// videoProblem: why the last video didn't play, for grown-ups, shown in settings
 let startCheck = null;
 function videoError(code) {
   clearTimeout(startCheck);
@@ -374,9 +393,14 @@ function loadList(index = lastIndex()) {
   const src = parseList(cfg.list);
   if (!src) return false;
   single = null; started = true;
-  if (src.playlist) player.loadPlaylist({ listType: "playlist", list: src.playlist, index });
-  else player.loadPlaylist(src.videos, index);
-  player.setLoop(true);
+  const loop = () => player.setLoop(true);
+  if (blank && src.playlist) makePlayer({ vars: { listType: "playlist", list: src.playlist, index }, then: loop });
+  else if (blank) makePlayer({ videoId: src.videos[index], then: () => { player.loadPlaylist(src.videos, index); loop(); } });
+  else {
+    if (src.playlist) player.loadPlaylist({ listType: "playlist", list: src.playlist, index });
+    else player.loadPlaylist(src.videos, index);
+    loop();
+  }
   expectVideo();
   return true;
 }
@@ -468,15 +492,20 @@ async function loadTitles() {
     refreshLists();
   } catch (_) { /* pictures alone still work */ }
 }
+function waitFor(play) { // YouTube isn't ready: show that something is happening, and play when it is
+  pending = play;
+  setView("watch");
+  if (slow) loadYouTube(); else if (!started) $("msg").textContent = "Loading…";
+}
 function playFromList(i) {
-  if (!ready) { pending = () => playFromList(i); return; }
+  if (!ready) { waitFor(() => playFromList(i)); return; }
   if (started && !single) (player.playVideoAt(i), expectVideo()); else loadList(i);
   setView("watch");
 }
 function playFromSearch(id) {
-  if (!ready) { pending = () => playFromSearch(id); return; }
+  if (!ready) { waitFor(() => playFromSearch(id)); return; }
   single = id; started = true;
-  player.loadVideoById(id);
+  if (blank) makePlayer({ videoId: id }); else player.loadVideoById(id);
   expectVideo();
   setView("watch");
 }
