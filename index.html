@@ -28,15 +28,20 @@
   .shake { animation: shake .4s; }
   @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-18px)} 75%{transform:translateX(18px)} }
   #yay { font-size: 140px; display: none; }
-  #corner { position: fixed; top: 0; right: 0; width: 70px; height: 70px; z-index: 20; }
-  #settings { background: #222; }
+  #gear { position: fixed; top: 8px; right: 8px; width: 60px; height: 60px; z-index: 20; font-size: 34px; line-height: 1; padding: 0; border: 0; border-radius: 30px; background: #0008; color: #fff; opacity: .75; }
+  #gate, #settings { background: #222; z-index: 30; }
+  #gateQ { font-size: 56px; font-weight: 700; margin: 12px 0 20px; }
+  #gateA { width: 200px; font-size: 40px; padding: 10px; border-radius: 14px; border: 0; text-align: center; -webkit-user-select: text; user-select: text; }
+  #gate .row { display: flex; gap: 16px; margin-top: 24px; }
+  #gate button { font-size: 24px; padding: 12px 32px; border-radius: 14px; border: 0; }
   #settings label { display: block; font-size: 20px; margin: 12px 0 4px; text-align: left; width: min(600px, 90vw); }
   #settings input, #settings select { width: min(600px, 90vw); font-size: 20px; padding: 10px; border-radius: 10px; border: 0; -webkit-user-select: text; user-select: text; }
   #settings .row { display: flex; gap: 16px; margin-top: 24px; }
   #settings button { font-size: 22px; padding: 12px 28px; border-radius: 14px; border: 0; }
   #searchBtn { position: fixed; top: 12px; left: 12px; z-index: 8; font-size: 40px; width: 76px; height: 76px; border-radius: 38px; border: 0; background: #ffca28; }
   #search { justify-content: flex-start; background: #1e2a44; overflow-y: auto; }
-  #sbar { display: flex; gap: 12px; width: min(900px, 94vw); margin-top: 8px; }
+  /* margin keeps the bar below #gear, which would swallow taps on #sBack */
+  #sbar { display: flex; gap: 12px; width: min(900px, 94vw); margin-top: 56px; }
   #sq { flex: 1; font-size: 30px; padding: 14px 20px; border-radius: 20px; border: 0; -webkit-user-select: text; user-select: text; }
   #sbar button { font-size: 30px; padding: 0 24px; border-radius: 20px; border: 0; background: #ffca28; }
   #results { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; width: min(1100px, 96vw); margin-top: 20px; }
@@ -50,7 +55,7 @@
 <body>
 <div id="wrap"><div id="player"></div></div>
 <div id="bar"></div>
-<div id="corner"></div>
+<button id="gear" aria-label="Parent settings">⚙️</button>
 
 <div id="start" class="overlay show">
   <div style="font-size:90px">📺</div>
@@ -71,6 +76,16 @@
   <div id="answers"></div>
   <div id="yay">🎉</div>
   <button id="again">🔊</button>
+</div>
+
+<div id="gate" class="overlay">
+  <h2>For grown-ups</h2>
+  <div id="gateQ"></div>
+  <input id="gateA" inputmode="numeric" autocomplete="off" maxlength="3">
+  <div class="row">
+    <button id="gateOk" style="background:#4caf50;color:#fff">OK</button>
+    <button id="gateCancel">Cancel</button>
+  </div>
 </div>
 
 <div id="settings" class="overlay">
@@ -144,7 +159,7 @@ let single = false; // true when playing one video picked from search
 function loadList() {
   single = false;
   const src = parseList(cfg.list);
-  if (!src) { $("msg").textContent = "Parent: hold the top-right corner for 3 seconds to add a playlist."; return false; }
+  if (!src) { $("msg").textContent = "Parent: tap ⚙️ at the top right to add a playlist."; return false; }
   if (src.playlist) player.loadPlaylist({ listType: "playlist", list: src.playlist });
   else player.loadPlaylist(src.videos);
   player.setLoop(true);
@@ -231,7 +246,7 @@ let lastResults = [];
 function openSearch() {
   stopTick(); try { player.pauseVideo(); } catch (_) {}
   show("search", true);
-  if (!cfg.apiKey) $("smsg").textContent = "Parent: add a YouTube API key in settings (hold top-right corner 3 s).";
+  if (!cfg.apiKey) $("smsg").textContent = "Parent: add a YouTube API key in settings (tap ⚙️ at the top right).";
 }
 async function doSearch() {
   const q = $("sq").value.trim();
@@ -291,14 +306,28 @@ $("startBtn").onclick = () => {
   if (watched >= cfg.minutes * 60) setTimeout(askQuiz, 1500);
 };
 
-// ---------- hidden parent settings: hold top-right corner 3 s ----------
-let hold = null;
-$("corner").addEventListener("touchstart", () => { hold = setTimeout(openSettings, 3000); });
-$("corner").addEventListener("touchend", () => clearTimeout(hold));
-$("corner").addEventListener("mousedown", () => { hold = setTimeout(openSettings, 3000); });
-$("corner").addEventListener("mouseup", () => clearTimeout(hold));
-function openSettings() {
+// ---------- parent settings: gear, then a times-table question ----------
+let gateAns = null, resumeAfter = false; // resumeAfter: a video was playing when the gear was tapped
+function newGate() {
+  const a = rnd(4) + 6, b = rnd(4) + 6;
+  gateAns = a * b;
+  $("gateQ").textContent = `${a} × ${b} = ?`;
+  $("gateA").value = "";
+}
+function resumeVideo() { if (resumeAfter) { try { player.playVideo(); } catch (_) {} } }
+$("gear").onclick = () => {
+  resumeAfter = tick !== null;
   stopTick(); try { player.pauseVideo(); } catch (_) {}
+  newGate(); show("gate", true); $("gateA").focus();
+};
+function checkGate() {
+  if (Number($("gateA").value) !== gateAns) { newGate(); $("gateA").focus(); return; }
+  $("gateA").blur(); show("gate", false); openSettings();
+}
+$("gateOk").onclick = checkGate;
+$("gateA").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); checkGate(); } });
+$("gateCancel").onclick = () => { $("gateA").blur(); show("gate", false); resumeVideo(); };
+function openSettings() {
   $("sList").value = cfg.list; $("sKey").value = cfg.apiKey; $("sMin").value = cfg.minutes; $("sLang").value = cfg.lang; $("sOps").value = cfg.ops;
   show("settings", true);
 }
@@ -307,11 +336,12 @@ $("sSave").onclick = () => {
   cfg.minutes = Math.max(1, Number($("sMin").value) || 10);
   cfg.lang = $("sLang").value; cfg.ops = $("sOps").value;
   save(); show("settings", false);
-  if (ready && loadList()) show("start", false);
+  $("smsg").textContent = "";
+  if (ready && loadList()) { show("start", false); show("search", false); show("quiz", false); }
 };
 $("sQuiz").onclick = () => { show("settings", false); askQuiz(); };
 $("sReset").onclick = () => { watched = 0; localStorage.setItem("ntv_watched", 0); updateBar(); };
-$("sClose").onclick = () => { show("settings", false); };
+$("sClose").onclick = () => { show("settings", false); resumeVideo(); };
 </script>
 </body>
 </html>
