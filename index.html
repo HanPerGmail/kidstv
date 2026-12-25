@@ -20,7 +20,7 @@
   * { box-sizing: border-box; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; background: #111; color: #fff; font-family: -apple-system, "PingFang TC", sans-serif; overflow: hidden; }
   button { font-family: inherit; touch-action: none; color: #222; transition: transform .1s, opacity .1s; }
-  .card { touch-action: manipulation; }
+  .card, .pick { touch-action: manipulation; }
   button.press { transform: scale(.93); opacity: .7; }
   input, select { -webkit-user-select: text; user-select: text; }
 
@@ -62,7 +62,17 @@
   #sq { flex: 1; min-width: 0; height: 56px; font-size: 22px; padding: 0 18px; border-radius: 18px; border: 0; }
   #sGo { width: 68px; font-size: 26px; padding: 0; border-radius: 18px; border: 0; background: #ffca28; }
 
+  /* picture shortcuts: big tiles at first, one sliding row once there are results */
+  #picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; width: 100%; max-width: 900px; }
+  .pick { border: 0; border-radius: 18px; padding: 12px 8px; background: #ffffff1f; color: #fff; font-size: 16px; font-weight: 600; }
+  .pick span { display: block; font-size: 48px; line-height: 1.25; }
+  #picks.row1 { display: flex; overflow-x: auto; margin-bottom: 14px; }
+  #picks.row1 .pick { flex: none; padding: 6px 14px; }
+  #picks.row1 .pick span { font-size: 28px; }
+  #picks:empty { display: none; }
+
   /* quiz */
+  #quizGear { position: absolute; top: calc(10px + var(--st)); right: calc(10px + var(--sr)); width: 52px; height: 52px; padding: 0; font-size: 26px; border: 0; border-radius: 26px; background: #ffffff1f; }
   #q { font-size: min(12vw, 22vh, 120px); font-weight: 800; letter-spacing: .04em; white-space: nowrap; line-height: 1.2; }
   #dots { max-width: 100%; font-size: min(44px, 6.5vw, 9vh); margin: 8px 0 20px; line-height: 1.25; }
   #answers { display: flex; gap: min(28px, 4vw); justify-content: center; }
@@ -90,6 +100,11 @@
   #settings input, #settings select { width: 100%; max-width: 600px; height: 48px; font-size: 18px; padding: 0 12px; border-radius: 10px; border: 0; background: #fff; color: #222; }
   #settings { padding-bottom: 0; }
   #settings .row { position: sticky; bottom: 0; width: 100%; padding: 12px 0 calc(12px + var(--sb)); background: #222; }
+
+  .hint { width: 100%; max-width: 600px; margin: 6px 0 0; text-align: left; font-size: 15px; color: #ffca28; }
+  .hint:empty { display: none; }
+  #settings .row .hint { max-width: none; margin: 0; text-align: center; }
+  #retry { font-size: 24px; padding: 14px 32px; border: 0; border-radius: 20px; background: #fff; display: none; }
 
   /* upright: video on top, more videos underneath */
   @media (orientation: portrait) {
@@ -133,6 +148,7 @@
   <div class="tv">📺</div>
   <button id="startBtn" aria-label="Play">▶</button>
   <div id="msg" class="note"></div>
+  <button id="retry">🔄 Try again</button>
 </div>
 
 <div id="list" class="overlay pane">
@@ -143,6 +159,7 @@
 <div id="search" class="overlay pane">
   <div id="sbar"><input id="sq" placeholder="Search" enterkeyhint="search" autocomplete="off"><button id="sGo" aria-label="Search">🔍</button></div>
   <div id="smsg" class="note"></div>
+  <div id="picks"></div>
   <div id="results" class="grid"></div>
   <div id="more" class="note"></div>
 </div>
@@ -153,10 +170,11 @@
   <div id="answers"></div>
   <div id="yay">🎉</div>
   <button id="again">🔊</button>
+  <button id="quizGear" aria-label="Parent settings">⚙️</button>
 </div>
 
 <div id="gate" class="overlay">
-  <h2>For grown-ups</h2>
+  <h2 id="gateH">For grown-ups</h2>
   <div id="gateQ"></div>
   <input id="gateA" inputmode="numeric" autocomplete="off" maxlength="3">
   <div class="row">
@@ -173,13 +191,17 @@
   <input id="sMin" type="number" min="1" max="60">
   <label>YouTube API key (for search; stays on this device only)</label>
   <input id="sKey" placeholder="AIza...">
+  <div id="keyNote" class="hint"></div>
   <label>Search</label>
   <select id="sSearch"><option value="on">On (all of YouTube, strict filter)</option><option value="off">Off (my videos only)</option></select>
+  <label>Search pictures (a picture and a word, with commas between; "for kids" is added to each search)</label>
+  <input id="sPicks">
   <label>Voice</label>
   <select id="sLang"><option value="off">Off (written only)</option><option value="zh-TW">中文</option><option value="en-US">English</option></select>
   <label>Quiz type</label>
   <select id="sOps"><option value="both">+ and −</option><option value="add">+ only</option><option value="sub">− only</option></select>
   <div class="row">
+    <div id="sNote" class="hint"></div>
     <button id="sSave" class="go">Save</button>
     <button id="sQuiz">Test quiz</button>
     <button id="sReset">Reset timer</button>
@@ -189,7 +211,8 @@
 
 <script>
 // ---------- settings (stored on this device) ----------
-const DEF = { list: "", apiKey: "", minutes: 10, lang: "off", ops: "both", search: "on" };
+const DEF = { list: "", apiKey: "", minutes: 10, lang: "off", ops: "both", search: "on",
+  picks: "🦕 Dinosaurs, 🚂 Trains, 🐶 Puppies, 🚒 Fire trucks, 🎵 Songs, 🎨 Drawing" };
 let cfg = Object.assign({}, DEF, JSON.parse(localStorage.getItem("ntv_cfg") || "{}"));
 const save = () => localStorage.setItem("ntv_cfg", JSON.stringify(cfg));
 let watched = Number(localStorage.getItem("ntv_watched") || 0); // seconds since last quiz
@@ -214,17 +237,36 @@ function parseList(text) {
 // ---------- YouTube player ----------
 let player, ready = false, tick = null;
 let pending = null; // what was tapped before YouTube finished loading
-const tag = document.createElement("script");
-tag.src = "https://www.youtube.com/iframe_api";
-document.head.appendChild(tag);
+let slow = false; // YouTube hasn't answered, so offer to try again
+let slowTimer = null;
+function loadYouTube() {
+  slow = false; clearTimeout(slowTimer); showSlow();
+  if (player) { try { player.destroy(); } catch (_) {} player = null; }
+  if (!$("player")) { const d = document.createElement("div"); d.id = "player"; $("wrap").appendChild(d); }
+  try { delete window.YT; delete window.YTConfig; } catch (_) {} // or YouTube's script thinks it is still loading
+  const tag = document.createElement("script");
+  tag.src = "https://www.youtube.com/iframe_api";
+  tag.onerror = () => { if (!ready) { slow = true; showSlow(); } };
+  document.head.appendChild(tag);
+  slowTimer = setTimeout(() => { if (!ready) { slow = true; showSlow(); } }, 10000);
+}
+function showSlow() {
+  $("retry").style.display = slow ? "block" : "none";
+  $("msg").textContent = slow ? "📡 Can't reach YouTube. Is the internet on?" : pending ? "Loading…" : "";
+  if (listIds.length === 0) refreshLists();
+}
+$("retry").onclick = loadYouTube;
+window.addEventListener("online", () => { if (!ready && slow) loadYouTube(); });
 
 window.onYouTubeIframeAPIReady = () => {
+  if (player) return; // a slow first load finished after a retry
   player = new YT.Player("player", {
     width: "100%", height: "100%",
     playerVars: { playsinline: 1, fs: 0, rel: 0, modestbranding: 1, disablekb: 1, iv_load_policy: 3 },
     events: {
       onReady: () => {
-        ready = true; $("msg").textContent = "";
+        ready = true; slow = false; clearTimeout(slowTimer); showSlow(); $("msg").textContent = "";
+        loadTitles();
         if (pending) { const go = pending; pending = null; go(); return; }
         const src = parseList(cfg.list);
         if (src && src.playlist && !started) player.cuePlaylist({ listType: "playlist", list: src.playlist }); // fills "My videos"
@@ -300,12 +342,15 @@ function drawCards(box, items) {
       const c = document.createElement("button"); c.className = "card";
       const img = document.createElement("img"); img.loading = "lazy"; img.alt = ""; img.src = it.img;
       c.append(img);
-      if (it.title) { const t = document.createElement("div"); t.textContent = it.title; c.append(t); }
       c.onclick = it.play;
       box.appendChild(c);
     }
   }
-  items.forEach((it, i) => box.children[i].classList.toggle("now", it.now));
+  items.forEach((it, i) => {
+    const c = box.children[i];
+    c.classList.toggle("now", it.now);
+    if (it.title && c.children.length === 1) { const t = document.createElement("div"); t.textContent = it.title; c.append(t); }
+  });
 }
 function refreshLists() {
   const src = parseList(cfg.list);
@@ -313,13 +358,45 @@ function refreshLists() {
   else if (src && !single) { try { const ids = player.getPlaylist(); if (ids && ids.length) listIds = ids; } catch (_) {} }
   let at = -1;
   if (started && !single) { try { at = player.getPlaylistIndex(); } catch (_) {} }
-  const mine = listIds.map((id, i) => ({ id, img: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`, now: i === at, play: () => playFromList(i) }));
+  const mine = listIds.map((id, i) => ({ id, title: titles[id], img: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`, now: i === at, play: () => playFromList(i) }));
   const found = lastResults.map(it => ({ id: it.id.videoId, title: plain(it.snippet.title), img: (it.snippet.thumbnails.medium || it.snippet.thumbnails.default).url,
     now: it.id.videoId === single, play: () => playFromSearch(it.id.videoId) }));
   drawCards($("listGrid"), mine);
-  drawCards($("results"), found);
+  drawCards($("results"), found); drawPicks();
   drawCards($("nextGrid"), single && found.length ? found : mine);
-  $("lmsg").textContent = mine.length ? "" : !src ? "Grown-ups: tap ⚙️ Parents to add a playlist." : ready ? "Tap 📺 Watch to start your videos." : "Loading…";
+  $("lmsg").textContent = mine.length ? "" : !src ? "Grown-ups: tap ⚙️ Parents to add a playlist." : badList ? "Grown-ups: YouTube can't find this playlist. Check the link in ⚙️ Parents, and that the playlist is Public or Unlisted."
+    : ready ? "Tap 📺 Watch to start your videos." : slow ? "📡 Can't reach YouTube. Tap 📺 Watch to try again." : "Loading…";
+}
+let titles = {}; // video id -> title, for the playlist
+let badList = false; // YouTube says the playlist doesn't exist or is private
+async function loadTitles() {
+  const src = parseList(cfg.list), list = cfg.list, base = "https://www.googleapis.com/youtube/v3/", key = "&key=" + encodeURIComponent(cfg.apiKey);
+  titles = {}; badList = false;
+  if (!src || !cfg.apiKey) { refreshLists(); return; }
+  try {
+    const saved = JSON.parse(localStorage.getItem("ntv_titles"));
+    if (saved.list === list) { titles = saved.titles; refreshLists(); if (Date.now() - saved.at < 3600e3) return; }
+  } catch (_) {}
+  const got = {};
+  try {
+    let token = "";
+    for (let n = 0; n < 4; n++) { // the player holds at most 200 videos
+      const res = await fetch(src.playlist
+        ? base + "playlistItems?part=snippet&maxResults=50&playlistId=" + src.playlist + (token && "&pageToken=" + token) + key
+        : base + "videos?part=snippet&id=" + src.videos.slice(n * 50, n * 50 + 50).join() + key);
+      const data = await res.json();
+      if (cfg.list !== list) return; // changed in the meantime
+      if (data.error) {
+        if (res.status === 404 && !listIds.length) { badList = true; if (view === "watch" && started && !single) setView("list"); else refreshLists(); }
+        return;
+      }
+      for (const it of data.items || []) got[src.playlist ? it.snippet.resourceId.videoId : it.id] = plain(it.snippet.title);
+      token = data.nextPageToken || "";
+      if (src.playlist ? !token : src.videos.length <= n * 50 + 50) break;
+    }
+    titles = got; localStorage.setItem("ntv_titles", JSON.stringify({ list, titles, at: Date.now() }));
+    refreshLists();
+  } catch (_) { /* pictures alone still work */ }
 }
 function playFromList(i) {
   if (!ready) { pending = () => playFromList(i); return; }
@@ -337,7 +414,7 @@ $("navWatch").onclick = () => {
   if (view !== "watch") { setView("watch"); resumeWatching(); }
 };
 $("navList").onclick = () => setView("list");
-$("navSearch").onclick = () => { setView("search"); if (cfg.apiKey && !lastResults.length) $("sq").focus(); };
+$("navSearch").onclick = () => { setView("search"); if (cfg.apiKey && !lastResults.length && !$("picks").children.length) $("sq").focus(); };
 
 function startTick() {
   if (tick) return;
@@ -374,6 +451,7 @@ function sayQuestion(a, op, b) {
 
 // ---------- quiz ----------
 let cur = null;
+let testing = null; // during "Test quiz": the saved settings to put back afterwards
 const rnd = n => Math.floor(Math.random() * n);
 function makeQuestion() {
   let op = cfg.ops === "both" ? (Math.random() < 0.5 ? "+" : "−") : (cfg.ops === "add" ? "+" : "−");
@@ -403,6 +481,7 @@ function askQuiz() {
     btn.onclick = () => answer(c, btn);
     $("answers").appendChild(btn);
   }
+  $("quizGear").style.display = testing ? "none" : "";
   show("quiz", true);
   sayQuestion(cur.a, cur.op === "+" ? "+" : "-", cur.b);
 }
@@ -412,6 +491,10 @@ function answer(c, btn) {
     $("answers").style.display = "none"; $("again").style.display = "none";
     $("yay").style.display = "block";
     say(cfg.lang.startsWith("zh") ? `答對了！是${ZH[cur.ans]}！` : `Yes! It's ${cur.ans}!`);
+    if (testing) { // leave the timer alone and go back to the settings
+      setTimeout(() => { Object.assign(cfg, testing); testing = null; show("quiz", false); show("settings", true); }, 2200);
+      return;
+    }
     watched = 0; localStorage.setItem("ntv_watched", 0); updateBar();
     setTimeout(() => { show("quiz", false); resumeWatching(); }, 2200);
   } else {
@@ -438,19 +521,47 @@ async function fetchResults(q, token) {
   if (data.error) throw new Error(data.error.message);
   return data;
 }
-async function doSearch() {
-  const q = $("sq").value.trim();
+let searchProblem = ""; // the reason for grown-ups, shown in settings
+function explain(e) {
+  const m = e.message.replace(/<[^>]*>/g, "");
+  if (e instanceof TypeError) return ["📡 No internet. Try again soon!", ""];
+  const why = /quota/i.test(m) ? "Today's 100 YouTube searches are used up. They come back once a day."
+    : /referer|referrer/i.test(m) ? "The API key's website restriction doesn't allow this page."
+    : /has not been used|disabled|blocked/i.test(m) ? "The API key isn't allowed to use YouTube Data API v3."
+    : /API key/i.test(m) ? "YouTube didn't accept this API key." : m;
+  return ["😴 Search is resting. Try 🎬 My videos!", "Search problem: " + why];
+}
+function drawPicks() {
+  const box = $("picks"), on = cfg.apiKey && cfg.search !== "off", text = on ? cfg.picks : "";
+  box.classList.toggle("row1", lastResults.length > 0);
+  if (box.dataset.key === text) return;
+  box.dataset.key = text; box.innerHTML = "";
+  for (const part of text.split(/[,，、\n]/).map(t => t.trim()).filter(Boolean)) {
+    const emoji = (part.match(/^\p{Extended_Pictographic}[\p{Extended_Pictographic}\p{Emoji_Modifier}\u200d\ufe0f]*/u) || [""])[0];
+    const word = part.slice(emoji.length).trim();
+    if (!word) continue;
+    const b = document.createElement("button"), pic = document.createElement("span");
+    b.className = "pick"; pic.textContent = emoji || "⭐"; b.append(pic, word);
+    b.onclick = () => { $("sq").value = word; doSearch(word + " for kids"); };
+    box.appendChild(b);
+  }
+}
+const searchCache = new Map(); // repeats of a search don't use up another of the 100 a day
+async function doSearch(query) {
+  const q = typeof query === "string" ? query : $("sq").value.trim();
   if (!q || !cfg.apiKey || cfg.search === "off") return;
   const id = ++searchId;
   $("sq").blur(); $("smsg").textContent = "…"; lastResults = []; nextPage = null; refreshLists();
   try {
-    const data = await fetchResults(q);
+    const data = searchCache.get(q) || await fetchResults(q);
+    searchCache.set(q, data);
     if (id !== searchId) return;
+    searchProblem = "";
     lastResults = data.items || [];
     nextPage = data.nextPageToken ? { q, token: data.nextPageToken, count: 1 } : null;
-    $("smsg").textContent = lastResults.length ? "" : "Nothing found";
+    $("smsg").textContent = lastResults.length ? "" : "🤷 Nothing found. Try another word!";
     refreshLists(); $("search").scrollTop = 0;
-  } catch (e) { if (id === searchId) $("smsg").textContent = "Search failed: " + e.message; }
+  } catch (e) { if (id === searchId) [$("smsg").textContent, searchProblem] = explain(e); }
 }
 async function loadMore() {
   if (!nextPage || cfg.search === "off") return;
@@ -477,7 +588,7 @@ $("sq").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDef
 // ---------- start (first tap also unlocks sound on iPad) ----------
 function start() {
   say(" ");
-  if (!ready) { pending = start; $("msg").textContent = "Loading…"; return; }
+  if (!ready) { pending = start; if (!slow) $("msg").textContent = "Loading…"; return; }
   if (!loadList()) {
     if (cfg.apiKey && cfg.search !== "off") setView("search");
     else $("msg").textContent = "Grown-ups: tap ⚙️ Parents to add a playlist.";
@@ -497,37 +608,66 @@ function newGate() {
   $("gateA").value = "";
 }
 function resumeVideo() { if (resumeAfter) { try { player.playVideo(); } catch (_) {} } }
-$("gear").onclick = () => {
+$("gear").onclick = $("quizGear").onclick = () => {
   resumeAfter = tick !== null;
   stopTick(); try { player.pauseVideo(); } catch (_) {}
+  $("gateH").textContent = "For grown-ups";
   newGate(); show("gate", true); $("gateA").focus();
 };
 function checkGate() {
-  if (Number($("gateA").value) !== gateAns) { newGate(); $("gateA").focus(); return; }
+  if (Number($("gateA").value) !== gateAns) { $("gateH").textContent = "Not quite. Try this one."; newGate(); $("gateA").focus(); return; }
   $("gateA").blur(); show("gate", false); openSettings();
 }
 $("gateOk").onclick = checkGate;
 $("gateA").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); checkGate(); } });
 $("gateCancel").onclick = () => { $("gateA").blur(); show("gate", false); resumeVideo(); };
+const FIELDS = ["sList", "sMin", "sKey", "sSearch", "sPicks", "sLang", "sOps"];
+const formState = () => JSON.stringify(FIELDS.map(id => $(id).value));
+let openState = "", closing = false; // closing: warned once about unsaved changes
+function calm() { closing = false; $("sNote").textContent = ""; $("sClose").textContent = "Close"; }
+for (const id of FIELDS) $(id).addEventListener("input", calm);
 function openSettings() {
-  $("sList").value = cfg.list; $("sKey").value = cfg.apiKey; $("sMin").value = cfg.minutes; $("sLang").value = cfg.lang; $("sOps").value = cfg.ops; $("sSearch").value = cfg.search;
+  $("sList").value = cfg.list; $("sKey").value = cfg.apiKey; $("sMin").value = cfg.minutes; $("sLang").value = cfg.lang; $("sOps").value = cfg.ops; $("sSearch").value = cfg.search; $("sPicks").value = cfg.picks;
+  $("keyNote").textContent = searchProblem;
+  calm(); openState = formState();
   show("settings", true);
 }
 $("sSave").onclick = () => {
-  const list = $("sList").value.trim(), changed = list !== cfg.list;
+  const list = $("sList").value.trim(), changed = list !== cfg.list, newKey = $("sKey").value.trim() !== cfg.apiKey;
+  if (list && !parseList(list)) {
+    $("sNote").textContent = "That isn't a playlist or video link. On YouTube, open the playlist, tap Share, then Copy link.";
+    return;
+  }
   cfg.list = list; cfg.apiKey = $("sKey").value.trim();
   cfg.minutes = Math.max(1, Number($("sMin").value) || 10);
-  cfg.lang = $("sLang").value; cfg.ops = $("sOps").value; cfg.search = $("sSearch").value;
+  cfg.lang = $("sLang").value; cfg.ops = $("sOps").value; cfg.search = $("sSearch").value; cfg.picks = $("sPicks").value.trim();
+  if (newKey) { searchProblem = ""; searchCache.clear(); }
   if (cfg.search === "off") lastResults = [];
   save(); show("settings", false); updateBar();
   $("msg").textContent = "";
   if (changed) listIds = [];
   if (changed && ready && loadList()) setView("watch"); // same playlist: carry on where it was
   else { setView(view); resumeVideo(); }
+  if (changed || newKey) loadTitles();
 };
-$("sQuiz").onclick = () => { show("settings", false); askQuiz(); };
-$("sReset").onclick = () => { watched = 0; localStorage.setItem("ntv_watched", 0); updateBar(); };
-$("sClose").onclick = () => { show("settings", false); resumeVideo(); };
+$("sQuiz").onclick = () => { // tries the choices on screen, saved or not
+  testing = { ops: cfg.ops, lang: cfg.lang };
+  cfg.ops = $("sOps").value; cfg.lang = $("sLang").value;
+  show("settings", false); askQuiz();
+};
+$("sReset").onclick = () => {
+  watched = 0; localStorage.setItem("ntv_watched", 0); updateBar();
+  if ($("quiz").classList.contains("show")) { show("quiz", false); resumeAfter = started && view === "watch"; } // a grown-up let this quiz go
+  $("sNote").textContent = `✓ Timer reset. Next quiz after ${cfg.minutes} min of watching.`;
+};
+$("sClose").onclick = () => {
+  if (formState() !== openState && !closing) {
+    closing = true;
+    $("sNote").textContent = "Your changes aren't saved."; $("sClose").textContent = "Close without saving";
+    return;
+  }
+  show("settings", false); resumeVideo();
+};
 
 // ---------- touch ----------
 // Safari drops a click when the finger slides a little or another finger is resting on the screen,
@@ -543,7 +683,7 @@ document.addEventListener("touchstart", e => {
 }, { passive: true });
 document.addEventListener("touchmove", e => { // a slide on a button is still a tap, not a scroll
   const b = e.target.closest && e.target.closest("button");
-  if (b && !b.classList.contains("card") && e.cancelable) e.preventDefault();
+  if (b && !b.matches(".card, .pick") && e.cancelable) e.preventDefault();
 }, { passive: false });
 document.addEventListener("touchend", e => {
   for (const t of e.changedTouches) {
@@ -551,7 +691,7 @@ document.addEventListener("touchend", e => {
     touches.delete(t.identifier);
     if (!b) continue;
     b.classList.remove("press");
-    if (b.classList.contains("card")) continue;
+    if (b.matches(".card, .pick")) continue;
     if (e.cancelable) e.preventDefault(); // no second click from Safari
     const r = b.getBoundingClientRect();
     const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
@@ -568,6 +708,7 @@ document.addEventListener("focusout", () => setTimeout(() => window.scrollTo(0, 
 
 updateBar();
 setView("watch");
+loadYouTube();
 </script>
 </body>
 </html>
