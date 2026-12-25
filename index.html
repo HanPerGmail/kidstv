@@ -673,36 +673,62 @@ $("sClose").onclick = () => {
 // Safari drops a click when the finger slides a little or another finger is resting on the screen,
 // which small children do all the time. Each touch that starts on a button and ends near it counts.
 // Video cards keep Safari's own click, because they sit in lists that scroll.
-const touches = new Map(); // touch id -> button
-const near = (t, r) => t.clientX > r.left - 30 && t.clientX < r.right + 30 && t.clientY > r.top - 30 && t.clientY < r.bottom + 30;
+// Nothing here asks the browser what is at a point: just after the screen turns, iOS can answer from the old layout.
+const touches = new Map(); // touch id -> { b: button, x, y }
+const covered = b => !b.getClientRects().length // hidden, or behind a quiz or the grown-up screens
+  || ["quiz", "gate", "settings"].some(id => $(id).classList.contains("show") && !$(id).contains(b)
+    && !(id === "quiz" && $("gate").contains(b)) && !(id === "quiz" && $("settings").contains(b)));
+function buttonAt(t) {
+  const b = t.target.closest && t.target.closest("button");
+  if (b) return b;
+  // the touch was reported on something else, but is it where a navigation button is?
+  for (const n of document.querySelectorAll("#nav button")) {
+    const r = n.getBoundingClientRect();
+    if (t.clientX >= r.left && t.clientX <= r.right && t.clientY >= r.top && t.clientY <= r.bottom && !covered(n)) return n;
+  }
+  return null;
+}
 document.addEventListener("touchstart", e => {
   for (const t of e.changedTouches) {
-    const b = t.target.closest && t.target.closest("button");
-    if (b) { touches.set(t.identifier, b); b.classList.add("press"); }
+    const b = buttonAt(t);
+    if (b) { touches.set(t.identifier, { b, x: t.clientX, y: t.clientY }); b.classList.add("press"); }
   }
 }, { passive: true });
 document.addEventListener("touchmove", e => { // a slide on a button is still a tap, not a scroll
-  const b = e.target.closest && e.target.closest("button");
-  if (b && !b.matches(".card, .pick") && e.cancelable) e.preventDefault();
+  const on = touches.get(e.changedTouches[0].identifier);
+  if (on && !on.b.matches(".card, .pick") && e.cancelable) e.preventDefault();
 }, { passive: false });
 document.addEventListener("touchend", e => {
   for (const t of e.changedTouches) {
-    const b = touches.get(t.identifier);
+    const on = touches.get(t.identifier);
     touches.delete(t.identifier);
-    if (!b) continue;
+    if (!on) continue;
+    const b = on.b;
     b.classList.remove("press");
     if (b.matches(".card, .pick")) continue;
     if (e.cancelable) e.preventDefault(); // no second click from Safari
-    const r = b.getBoundingClientRect();
-    const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    if (!near(t, r) || !b.contains(top)) continue; // slid away, or a quiz has covered it
+    if (Math.hypot(t.clientX - on.x, t.clientY - on.y) > 60 || covered(b)) continue; // slid away, or a quiz came up
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
     b.click();
   }
 }, { passive: false });
 document.addEventListener("touchcancel", e => {
-  for (const t of e.changedTouches) { const b = touches.get(t.identifier); if (b) b.classList.remove("press"); touches.delete(t.identifier); }
+  for (const t of e.changedTouches) { const on = touches.get(t.identifier); if (on) on.b.classList.remove("press"); touches.delete(t.identifier); }
 });
+// After the screen turns, make iOS work out again where everything is. Until then it can send taps on the
+// buttons to the place where the video used to be, so the video ignores touches for a moment.
+let turned = null;
+function afterTurn() {
+  const nav = $("nav"), wrap = $("wrap");
+  touches.clear();
+  wrap.style.pointerEvents = "none";
+  const settle = () => { window.scrollTo(0, 0); nav.style.transform = nav.style.transform ? "" : "translateZ(0)"; void nav.offsetHeight; };
+  settle(); setTimeout(settle, 150); setTimeout(settle, 400);
+  clearTimeout(turned);
+  turned = setTimeout(() => { settle(); wrap.style.pointerEvents = ""; }, 800);
+}
+matchMedia("(orientation: portrait)").addEventListener("change", afterTurn);
+window.addEventListener("orientationchange", afterTurn);
 // iOS can leave the page shifted after the keyboard closes, so taps land beside the buttons
 document.addEventListener("focusout", () => setTimeout(() => window.scrollTo(0, 0), 100));
 
