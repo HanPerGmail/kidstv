@@ -196,13 +196,13 @@
     .full #nav { display: none; }
     .full #menuBtn { display: block; left: calc(16px + var(--sl)); bottom: calc(4px + var(--sb)); }
   }
-  /* phone: a strip on the left; equal space on both sides when the screen is wider than the video */
+  /* phone: a strip on the left for the menu button, at least 44px; equal space on both sides when there is room */
   @media (orientation: landscape) and (max-height: 500px) {
-    :root { --side: calc((100vw - 100vh * 16 / 9) / 2); }
-    @supports (height: 100dvh) { :root { --side: calc((100vw - 100dvh * 16 / 9) / 2); } }
-    :root.full { --navB: 0px; --navL: max(60px, var(--side)); }
-    .full #wrap { top: 0; right: max(0px, var(--side)); }
-    .full #menuBtn { left: calc((var(--navL) - 48px) / 2); bottom: 24px; }
+    :root { --spare: calc(100vw - 100vh * 16 / 9); }
+    @supports (height: 100dvh) { :root { --spare: calc(100vw - 100dvh * 16 / 9); } }
+    :root.full { --navB: 0px; --navL: max(44px, var(--spare) / 2); }
+    .full #wrap { top: 0; right: max(0px, var(--spare) - var(--navL)); }
+    .full #menuBtn { width: 44px; height: 44px; left: calc((var(--navL) - 44px) / 2); bottom: 24px; }
   }
   @media (prefers-reduced-motion: reduce) { .eyes, #yay, #nav button.on svg { animation: none; } }
 </style>
@@ -889,6 +889,18 @@ document.addEventListener("touchcancel", e => {
 // iOS can leave the page shifted after the keyboard closes, so taps land beside the buttons
 document.addEventListener("focusout", () => setTimeout(() => window.scrollTo(0, 0), 100));
 
+// ---------- phone sideways: keep the page beside the camera cutout ----------
+// With viewport-fit=cover, iOS passes the cutout's inset on to YouTube's frame too, and YouTube then draws the
+// video that much too far right and cuts off its right side. Without cover the inset is 0 in both.
+const sideways = matchMedia("(orientation: landscape) and (max-height: 500px)");
+const viewportTag = document.querySelector("meta[name=viewport]"), cover = viewportTag.content;
+function fitViewport() {
+  const want = sideways.matches ? cover.replace("viewport-fit=cover", "viewport-fit=auto") : cover;
+  if (viewportTag.content !== want) viewportTag.content = want;
+}
+sideways.addEventListener("change", fitViewport);
+fitViewport();
+
 // ---------- after another app or a turn of the screen ----------
 // iOS can bring a Home Screen app back, or turn it upright, with the page slid up under the status bar, while the page still believes
 // it is at the top, so asking for the top does nothing. Going down one pixel and back up should make iOS place it again (not proven on a phone).
@@ -907,7 +919,7 @@ function settleSoon(first, second) {
   setTimeout(settle, first); setTimeout(settle, second);
 }
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") { returns++; settleSoon(100, 800); }
+  if (document.visibilityState === "visible") { returns++; fitViewport(); settleSoon(100, 800); }
 });
 // later than for a return, because iOS is still turning the page when this arrives
 matchMedia("(orientation: portrait)").addEventListener("change", () => { turns++; settleSoon(400, 1200); });
@@ -923,7 +935,7 @@ $("sTap").onclick = () => {
   let last = "tap anywhere", count = 0;
   const draw = () => {
     const v = window.visualViewport || {}, d = document.documentElement, r = $("nav").getBoundingClientRect(), c = getComputedStyle(probe), f = Math.round;
-    info.textContent = ["TAP TEST 26 Dec G   turns " + turns,
+    info.textContent = ["TAP TEST 26 Dec H   turns " + turns + (sideways.matches ? "   sideways" : ""),
       `returns ${returns} ${before}`,
       `window ${innerWidth}x${innerHeight}  screen ${screen.width}x${screen.height}`,
       `page ${d.clientHeight}/${d.scrollHeight}  scroll ${f(scrollY)}`,
