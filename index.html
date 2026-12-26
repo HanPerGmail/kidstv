@@ -156,13 +156,11 @@
   #gate.mid::after { order: 3; }
   #gateMsg { max-width: 420px; min-height: 2.6em; font-size: 17px; line-height: 1.3; color: var(--quiet); }
   #gateQ { font-size: 40px; font-weight: 700; white-space: nowrap; }
-  #gateQ:empty { display: none; }
   #boxes { display: flex; justify-content: center; gap: 10px; margin: 12px 0 18px; }
   #boxes i { width: 46px; height: 54px; line-height: 50px; font-style: normal; font-size: 30px; font-weight: 700; border-radius: 14px; border: 2px solid var(--line); }
   #pad { --key: min(76px, 9vh); display: grid; grid-template-columns: repeat(3, calc(var(--key) * 1.25)); gap: 10px; }
   #pad button { height: var(--key); padding: 0; font-size: 30px; font-weight: 700; border: 0; border-radius: 22px; background: var(--track); }
   #pad.off { opacity: .35; }
-  #gateForgot { background: none; color: var(--quiet); }
   .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 20px; }
   .row button { min-height: 50px; font-size: 19px; padding: 8px 22px; border-radius: 25px; border: 0; background: var(--track); font-weight: 600; }
   .row button.go { background: #2e7d32; color: #fff; }
@@ -174,7 +172,6 @@
   .hint { width: 100%; max-width: 600px; margin: 6px 0 0; text-align: left; font-size: 15px; font-weight: 600; color: var(--warn); }
   .hint:empty { display: none; }
   #settings .row .hint { max-width: none; margin: 0; text-align: center; }
-  #sPass { width: 100%; max-width: 600px; min-height: 48px; font-size: 18px; font-weight: 600; border: 1px solid var(--line); border-radius: 12px; background: var(--track); }
   #sTap { margin-top: 16px; min-height: 44px; border: 0; background: none; color: var(--quiet); font-size: 15px; text-decoration: underline; }
   #tapInfo { position: absolute; z-index: 90; left: 50%; top: 42%; transform: translate(-50%, -50%); width: max-content; max-width: 92vw; padding: 10px 12px; border-radius: 10px; background: #000d; color: #fff; font: 13px/1.45 ui-monospace, Menlo, monospace; white-space: pre-wrap; pointer-events: none; }
   #tapDot { position: absolute; z-index: 91; width: 36px; height: 36px; margin: -18px 0 0 -18px; border: 4px solid #f0f; border-radius: 50%; pointer-events: none; }
@@ -196,7 +193,7 @@
     #bar::before { width: 100%; height: var(--p, 0%); }
     #bar svg { right: -5px; top: auto; bottom: -12px; font-size: 16px; }
     .pane { padding-bottom: calc(16px + var(--sb)); }
-    /* the passcode beside its keys, so everything fits */
+    /* the question beside its keys, so everything fits */
     #gate { flex-direction: row; justify-content: center; gap: min(32px, 3vw); padding-top: 10px; padding-bottom: 10px; }
     #gate.mid::before, #gate.mid::after { content: none; }
     #gateSide { display: block; width: min(290px, 44vw); }
@@ -324,12 +321,11 @@
 
 <div id="gate" class="overlay mid">
   <div id="gateSide">
-    <h2 id="gateH"></h2>
+    <h2>For grown-ups</h2>
     <div id="gateMsg"></div>
     <div id="gateQ"></div>
-    <div id="boxes"><i></i><i></i><i></i><i></i></div>
+    <div id="boxes"><i></i><i></i><i></i></div>
     <div class="row">
-      <button id="gateForgot">Forgot passcode?</button>
       <button id="gateCancel">Cancel</button>
     </div>
   </div>
@@ -362,8 +358,6 @@
     </optgroup>
   </select>
   <div id="opsNote" class="hint"></div>
-  <label>Passcode for these settings</label>
-  <button id="sPass">Change passcode</button>
   <button id="sTap">Tap test (for finding button problems)</button>
   <div class="row">
     <div id="sNote" class="hint"></div>
@@ -928,39 +922,21 @@ function start() {
 }
 $("startBtn").onclick = start;
 
-// ---------- parent settings: gear, then the parent's passcode ----------
-// The passcode is kept on this device only. Forgetting it, or having none yet on a device that is already set up,
-// leads to long multiplications: easy with a calculator, hard for a child. Every answer has four digits, like the passcode.
+// ---------- parent settings: gear, then 3 questions in a row ----------
+// Like 47 × 8: a grown-up can do it in the head, but knowing the times tables isn't enough. Every answer has three digits.
 let resumeAfter = false; // a video was playing when the gear was tapped
 function resumeVideo() { if (resumeAfter) { try { player.playVideo(); } catch (_) {} } }
-let gate = null; // the step being shown: enter, sum, choose or repeat
-let typed = "", chosen = "", sumAns = "", sumsLeft = 0, afterGate = null, waitTimer = null;
-const passcode = () => localStorage.getItem("ntv_pass");
-const GATE = {
-  enter: ["For grown-ups", "Enter your passcode."],
-  sum: ["For grown-ups", ""],
-  choose: ["Choose a passcode", "Pick 4 digits your child won't guess."],
-  repeat: ["Choose a passcode", "Type the same 4 digits again."],
-};
-function gateStep(step, msg) {
-  gate = step; typed = "";
-  $("gateH").textContent = GATE[step][0];
-  $("gateMsg").textContent = msg || GATE[step][1];
-  $("gateQ").textContent = "";
-  if (step === "sum") {
-    const two = () => { const n = rnd(67) + 32; return n % 10 ? n : n + 1; }; // 32 to 98, never a round number
-    const a = two(), b = two();
-    sumAns = String(a * b);
-    $("gateQ").textContent = `${a} × ${b}`;
-  }
-  $("gateForgot").style.display = step === "enter" ? "" : "none";
+localStorage.removeItem("ntv_pass"); // from the short time when there was a passcode
+let gateOpen = false, typed = "", sumAns = "", solved = 0, waitTimer = null;
+function newSum(msg) {
+  const n = rnd(76) + 23, a = n % 10 ? n : n + 1, b = rnd(4) + 6; // 23 to 98, never a round number, times 6 to 9
+  sumAns = String(a * b); typed = "";
+  $("gateQ").textContent = `${a} × ${b}`;
+  $("gateMsg").textContent = msg || `Question ${solved + 1} of 3`;
   drawBoxes(); checkWait();
 }
-function drawBoxes() {
-  [...$("boxes").children].forEach((box, i) => { box.textContent = i < typed.length ? (gate === "sum" ? typed[i] : "●") : ""; });
-}
-function openGate(step, then, msg) { afterGate = then; show("gate", true); gateStep(step, msg); }
-function closeGate() { gate = null; typed = chosen = ""; clearTimeout(waitTimer); show("gate", false); }
+function drawBoxes() { [...$("boxes").children].forEach((box, i) => { box.textContent = typed[i] || ""; }); }
+function closeGate() { gateOpen = false; typed = ""; clearTimeout(waitTimer); show("gate", false); }
 
 // Every 5 wrong tries mean a wait: 1 minute, then 2, then 5. It outlasts closing the app.
 const wrong = () => Number(localStorage.getItem("ntv_wrong") || 0);
@@ -978,39 +954,27 @@ function forgetWrong() { localStorage.removeItem("ntv_wrong"); localStorage.remo
 let waiting = false;
 function checkWait() {
   clearTimeout(waitTimer);
-  const left = gate === "enter" || gate === "sum" ? Math.ceil(waitLeft() / 1000) : 0;
+  const left = gateOpen ? Math.ceil(waitLeft() / 1000) : 0;
   $("pad").classList.toggle("off", left > 0);
   if (left) {
     waiting = true;
     $("gateMsg").textContent = `Too many tries. Wait ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}.`;
     waitTimer = setTimeout(checkWait, 500);
-  } else if (waiting) { waiting = false; $("gateMsg").textContent = GATE[gate][1] || "Try again."; }
+  } else if (waiting) { waiting = false; $("gateMsg").textContent = `Question ${solved + 1} of 3`; }
 }
 
 function typeKey(k) {
-  if (!gate || typed.length === 4 || ((gate === "enter" || gate === "sum") && waitLeft())) return;
+  if (!gateOpen || typed.length === 3 || waitLeft()) return;
   typed = k === "back" ? typed.slice(0, -1) : typed + k;
   drawBoxes();
-  if (typed.length === 4) setTimeout(checkGate, 200); // long enough to see the last one
+  if (typed.length === 3) setTimeout(checkGate, 200); // long enough to see the last digit
 }
 function checkGate() {
-  if (typed.length !== 4) return; // closed meanwhile
-  if (gate === "enter") {
-    if (typed !== passcode()) { addWrong(); shakeBoxes(); return gateStep("enter", "That's not it. Try again."); }
-    forgetWrong(); finishGate();
-  } else if (gate === "sum") {
-    if (typed !== sumAns) { addWrong(); shakeBoxes(); return gateStep("sum", "Not quite. Try this one."); }
-    if (--sumsLeft > 0) return gateStep("sum", `Right. ${sumsLeft} more.`);
-    forgetWrong(); gateStep("choose");
-  } else if (gate === "choose") {
-    if (/^(\d)\1+$/.test(typed) || "01234567890 09876543210".includes(typed)) { shakeBoxes(); return gateStep("choose", "That one is easy to guess. Pick another."); }
-    chosen = typed; gateStep("repeat");
-  } else {
-    if (typed !== chosen) { shakeBoxes(); return gateStep("choose", "Those two didn't match. Choose again."); }
-    localStorage.setItem("ntv_pass", chosen); finishGate();
-  }
+  if (typed.length !== 3) return; // closed meanwhile
+  if (typed !== sumAns) { solved = 0; addWrong(); shakeBoxes(); return newSum("Not quite. Start again: question 1 of 3"); }
+  if (++solved < 3) return newSum();
+  forgetWrong(); closeGate(); openSettings();
 }
-function finishGate() { const then = afterGate; closeGate(); then(); }
 function shakeBoxes() { const b = $("boxes"); b.classList.remove("shake"); void b.offsetWidth; b.classList.add("shake"); }
 for (const k of ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "back"]) {
   const b = document.createElement(k ? "button" : "div");
@@ -1020,28 +984,17 @@ for (const k of ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "back"]) 
   $("pad").appendChild(b);
 }
 document.addEventListener("keydown", e => { // a keyboard attached to the iPad
-  if (!gate || e.metaKey || e.ctrlKey) return;
+  if (!gateOpen || e.metaKey || e.ctrlKey) return;
   if (/^\d$/.test(e.key)) typeKey(e.key); else if (e.key === "Backspace") typeKey("back");
 });
 
 $("gear").onclick = $("quizGear").onclick = () => {
   resumeAfter = tick !== null;
   stopTick(); try { player.pauseVideo(); } catch (_) {}
-  if (passcode()) return openGate("enter", openSettings);
-  if (!cfg.list && !cfg.apiKey) return openGate("choose", openSettings); // a new device: nothing to protect yet
-  sumsLeft = 1;
-  openGate("sum", openSettings, "New: a passcode only you know. Answer this once to choose it. A calculator is fine.");
+  solved = 0; gateOpen = true;
+  show("gate", true); newSum();
 };
-$("gateForgot").onclick = () => { sumsLeft = 3; gateStep("sum", "Answer 3 of these to choose a new passcode. A calculator is fine."); };
-$("gateCancel").onclick = () => {
-  const changing = afterGate !== openSettings;
-  closeGate();
-  if (changing) show("settings", true); else resumeVideo();
-};
-$("sPass").onclick = () => {
-  show("settings", false);
-  openGate("choose", () => { show("settings", true); $("sNote").textContent = "✓ Passcode changed."; });
-};
+$("gateCancel").onclick = () => { closeGate(); resumeVideo(); };
 const FIELDS = ["sList", "sMin", "sKey", "sSearch", "sPicks", "sLang", "sOps"];
 const formState = () => JSON.stringify(FIELDS.map(id => $(id).value));
 let openState = "", closing = false; // closing: warned once about unsaved changes
@@ -1178,7 +1131,7 @@ $("sTap").onclick = () => {
   let last = "tap anywhere", count = 0;
   const draw = () => {
     const v = window.visualViewport || {}, d = document.documentElement, r = $("nav").getBoundingClientRect(), c = getComputedStyle(probe), f = Math.round;
-    info.textContent = ["TAP TEST 26 Dec I   turns " + turns + (sideways.matches ? "   sideways" : ""),
+    info.textContent = ["TAP TEST 26 Dec J   turns " + turns + (sideways.matches ? "   sideways" : ""),
       `returns ${returns} ${before}`,
       `window ${innerWidth}x${innerHeight}  screen ${screen.width}x${screen.height}`,
       `page ${d.clientHeight}/${d.scrollHeight}  scroll ${f(scrollY)}`,

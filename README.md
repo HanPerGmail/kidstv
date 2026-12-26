@@ -8,7 +8,7 @@ A simple YouTube player for young children, for iPad and iPhone. Your child watc
 - Picture searches, such as dinosaurs or trains, for children who can't type yet
 - Quizzes for different ages: picture quizzes for children who don't know numbers yet, then adding, taking away and times tables
 - Search can be turned off, so only your playlist is available
-- Settings are behind a passcode only you know
+- Settings are behind 3 multiplications in a row, such as 47 × 8
 - Works upright and sideways
 - A soft, warm look by day and a dim one when the device is in Dark Mode. To switch by itself in the evening, set **Settings → Display & Brightness → Automatic** on the device.
 
@@ -44,7 +44,7 @@ Do this before entering any settings, because the icon and Safari can store sett
 
 ## 3. Enter your settings
 
-1. Tap **Parents** and choose a 4-digit passcode. You'll need it each time you open the settings. (A device set up before passcodes were added asks one long multiplication first.)
+1. Tap **Parents** and answer 3 multiplications in a row.
 2. Fill in the settings:
 
 | Setting | What it does |
@@ -77,14 +77,13 @@ To finish, triple-click again and enter the passcode.
 - **Search limit:** YouTube allows 100 searches a day by default, shared by every device that uses the same key. Scrolling far down the results can use up to 4. Each device remembers its searches for a day, even after closing, so repeating one is free. If the limit runs out, older results still show for up to 30 days.
 - **Watching sideways:** the menu hides. Tap ☰ to bring it back for 3 seconds.
 - **During a quiz:** a parent can tap the gear, then **Reset timer**, to skip it.
-- **Wrong passcode:** after every 5 wrong tries there is a wait of 1 to 5 minutes.
+- **Wrong answers in Parents:** a wrong answer starts the 3 questions again, and after every 5 wrong answers there is a wait of 1 to 5 minutes.
 
 ## If something goes wrong
 
 | Problem | Try this |
 | --- | --- |
 | "Search is resting" | Open Parents. The reason is shown under the API key. |
-| You forgot the passcode | Tap **Parents**, then **Forgot passcode?** Answer 3 long multiplications (a calculator is fine) and choose a new one. Your settings stay. If your old passcode suddenly stops working, someone else may have done this. |
 | My videos is empty | Check the playlist link, and that the playlist is Public or Unlisted. |
 | "Can't reach YouTube" | Check the internet connection, then tap **Try again**. If search works but videos don't, the device is probably blocking youtube.com. Check **Settings > Screen Time**, including any limit on YouTube. Allowing youtube.com also lets it open in Safari, so use Guided Access too. |
 | A video doesn't play | Open Parents. The reason is shown under the playlist link. |
