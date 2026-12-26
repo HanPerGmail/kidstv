@@ -353,7 +353,7 @@
   <div id="keyNote" class="hint"></div>
   <label>Search</label>
   <select id="sSearch"><option value="on">On (all of YouTube, strict filter)</option><option value="off">Off (my videos only)</option></select>
-  <label>Search pictures (a picture and a word, with commas between; "for kids" is added to each search)</label>
+  <label>Search pictures (a picture and a word, with commas between; "for kids" is added to every search, typed ones too)</label>
   <input id="sPicks">
   <label>Voice</label>
   <select id="sLang"><option value="off">Off (written only)</option><option value="zh-TW">中文</option><option value="en-US">English</option></select>
@@ -863,7 +863,7 @@ function drawPicks() {
     if (!word) continue;
     const b = document.createElement("button"), pic = document.createElement("span");
     b.className = "pick"; pic.textContent = emoji || "⭐"; b.append(pic, word);
-    b.onclick = () => { $("sq").value = word; doSearch(word + " for kids"); };
+    b.onclick = () => { $("sq").value = word; doSearch(); };
     box.appendChild(b);
   }
 }
@@ -901,8 +901,9 @@ const firstPage = q => askOnce(q, async () => {
   return s;
 });
 const morePages = (q, s) => askOnce(q + "\n" + s.token, async () => { addPage(s, await fetchResults(q, s.token)); saveSearches(); });
-async function doSearch(query) {
-  const q = (typeof query === "string" ? query : $("sq").value).trim().replace(/\s+/g, " ").toLowerCase();
+async function doSearch() {
+  const words = $("sq").value.trim().replace(/\s+/g, " ").toLowerCase();
+  const q = !words || /\bfor kids$/.test(words) ? words : words + " for kids"; // typed words and pictures alike
   if (!q || !cfg.apiKey || cfg.search === "off") return;
   const id = ++searchId;
   $("sq").blur(); $("smsg").textContent = "…"; $("more").textContent = ""; lastResults = []; nextPage = null; refreshLists();
