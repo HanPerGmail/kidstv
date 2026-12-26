@@ -70,13 +70,13 @@ Do this before entering any settings, because the icon and Safari can store sett
 | Setting | What it does |
 | --- | --- |
 | YouTube playlist link | The videos under My videos. In YouTube, open the playlist, tap **Share**, then copy the link. |
-| Minutes between quizzes | How long your child can watch before the next quiz. |
 | YouTube API key | The key from step 1. |
 | Search | **On** searches all of YouTube with its strict filter. **Off** leaves only your playlist. |
 | Search pictures | The pictures on the Search screen, such as `🦕 Dinosaurs, 🚂 Trains`. "for kids" is added to every search, typed ones too. |
+| Your child is learning | **Pictures**, for children who don't know numbers yet: find the shadow, same color, odd one out, and biggest and smallest. **+ and −**, up to 10 or up to 20. **Times tables**, up to 5 × 5 or up to 9 × 9. Turn a voice on for the picture quizzes, so your child hears the question. |
 | Voice | Reads the quiz aloud in Chinese or English, or stays off. |
-| Quiz type | **Pictures**, for children who don't know numbers yet: find the shadow, same color, odd one out, biggest and smallest, or all four. **Numbers**: adding and taking away up to 10 or up to 20, times tables, or a mix. Turn Voice on for the picture quizzes, so your child hears the question. |
-| After a wrong answer | Keeps each quiz at 3 questions, or adds an extra question for each one answered wrong, up to 10 in all. |
+| Minutes between quizzes | How long your child can watch before the next quiz. |
+| More quiz choices | **Which questions** picks just one kind, such as + only, or mixes times tables with + and −. **After a wrong answer** keeps each quiz at 3 questions, or adds an extra question for each one answered wrong, up to 10 in all. |
 
 3. Tap **Save**.
 
