@@ -34,9 +34,11 @@ Google's own guide is [Manage API keys](https://docs.cloud.google.com/docs/authe
 
 > **Keep the key private.** Type it only into the app's settings. Never put it in this repository, which anyone can read.
 
-## 2. Allow the websites, if the device is restricted
+## 2. Allow the websites in Screen Time, if the device is restricted
 
-Skip this step if the device can open any website. If Screen Time allows only approved websites, add these two:
+Skip this step if the device can open any website. This is a setting on the device, separate from the API key's website list in step 1.
+
+If Screen Time allows only approved websites, add these two:
 
 | Website | Needed for |
 | --- | --- |
@@ -46,9 +48,9 @@ Skip this step if the device can open any website. If Screen Time allows only ap
 Where to add them depends on the device's version:
 
 - **iOS or iPadOS 27, with Family Sharing:** on your own device, open **Settings**, tap **Family**, then your child's name. Tap **Apps & Websites**, tap the **Add** button and enter the website. Check that it appears under **Allowed**.
-- **iOS or iPadOS 26 and earlier:** on your child's device, open **Settings**, then **Screen Time**, then **Content & Privacy Restrictions**. Tap **App Store, Media, Web & Games**, then **Web Content**. Under **Only Approved Websites**, add the website. Some names differ slightly between versions.
+- **iOS or iPadOS 26 and earlier:** on your child's device, open **Settings**, then **Screen Time**, then **Content & Privacy Restrictions**. Tap **App Store, Media, Web & Games**, then **Web Content**. Under **Only Approved Websites**, add the website.
 
-To check, open both websites in Safari on your child's device. If Kids TV then works but something is still missing, also allow `googleapis.com` (search and video titles), `ytimg.com` (video pictures) or `googlevideo.com` (the videos themselves). Most devices shouldn't need these.
+To check, open both websites in Safari on your child's device. If Kids TV then works but something is still missing, also allow `googleapis.com` (search and video titles), `ytimg.com` (video pictures) or `googlevideo.com` (the videos themselves).
 
 Allowing `youtube.com` also lets your child open YouTube in Safari, so don't skip step 5.
 
