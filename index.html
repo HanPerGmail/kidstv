@@ -812,10 +812,10 @@ document.addEventListener("touchcancel", e => {
 // iOS can leave the page shifted after the keyboard closes, so taps land beside the buttons
 document.addEventListener("focusout", () => setTimeout(() => window.scrollTo(0, 0), 100));
 
-// ---------- coming back from another app ----------
-// iOS can bring a Home Screen app back with the page slid up under the status bar, while the page still believes
+// ---------- after another app or a turn of the screen ----------
+// iOS can bring a Home Screen app back, or turn it upright, with the page slid up under the status bar, while the page still believes
 // it is at the top, so asking for the top does nothing. Going down one pixel and back up should make iOS place it again (not proven on a phone).
-let returns = 0, before = "";
+let returns = 0, turns = 0, before = "";
 function settle() {
   if (/^(INPUT|SELECT)$/.test(document.activeElement.tagName)) return; // the keyboard moves the page itself
   const d = document.documentElement;
@@ -823,12 +823,17 @@ function settle() {
   window.scrollTo(0, 1);
   setTimeout(() => { window.scrollTo(0, 0); setTimeout(() => { d.style.height = ""; }, 60); }, 60);
 }
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState !== "visible" || !navigator.standalone) return;
+function settleSoon(first, second) {
+  if (!navigator.standalone) return;
   const v = window.visualViewport || {};
-  returns++; before = `${innerHeight} scroll ${Math.round(scrollY)} page ${Math.round(v.pageTop)}`; // for the tap test
-  setTimeout(settle, 100); setTimeout(settle, 800);
+  before = `${innerHeight} scroll ${Math.round(scrollY)} page ${Math.round(v.pageTop)}`; // for the tap test
+  setTimeout(settle, first); setTimeout(settle, second);
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") { returns++; settleSoon(100, 800); }
 });
+// later than for a return, because iOS is still turning the page when this arrives
+matchMedia("(orientation: portrait)").addEventListener("change", () => { turns++; settleSoon(400, 1200); });
 
 // ---------- tap test: shows where the page thinks a tap landed; reopening the app ends it ----------
 $("sTap").onclick = () => {
@@ -838,10 +843,10 @@ $("sTap").onclick = () => {
   info.id = "tapInfo"; dot.id = "tapDot"; dot.style.left = "-99px";
   probe.style.cssText = "position:absolute;visibility:hidden;padding:var(--st) var(--sr) var(--sb) var(--sl)";
   document.body.append(probe, dot, info);
-  let last = "tap anywhere", count = 0, turns = 0;
+  let last = "tap anywhere", count = 0;
   const draw = () => {
     const v = window.visualViewport || {}, d = document.documentElement, r = $("nav").getBoundingClientRect(), c = getComputedStyle(probe), f = Math.round;
-    info.textContent = ["TAP TEST 26 Dec E   turns " + turns,
+    info.textContent = ["TAP TEST 26 Dec F   turns " + turns,
       `returns ${returns} ${before}`,
       `window ${innerWidth}x${innerHeight}  screen ${screen.width}x${screen.height}`,
       `page ${d.clientHeight}/${d.scrollHeight}  scroll ${f(scrollY)}`,
@@ -856,7 +861,7 @@ $("sTap").onclick = () => {
     count++; last = `${f(t.clientX)},${f(t.clientY)} scr ${f(t.screenX)},${f(t.screenY)}\n  on ${(b || t.target).id || (b || t.target).className || t.target.tagName}`;
     dot.style.left = t.pageX + "px"; dot.style.top = t.pageY + "px"; draw();
   }, { passive: true, capture: true });
-  matchMedia("(orientation: portrait)").addEventListener("change", () => { turns++; draw(); });
+  matchMedia("(orientation: portrait)").addEventListener("change", draw);
   setInterval(draw, 500); draw();
 };
 
