@@ -127,6 +127,9 @@
   #answers button:nth-child(2) { background: #8e24aa; --edge: #641579; }
   #answers button:nth-child(3) { background: #d84a00; --edge: #9c3500; }
   #answers button:disabled { opacity: .2; transform: scale(.8); }
+  #stars { position: absolute; top: calc(18px + var(--st)); left: calc(16px + var(--sl)); display: flex; gap: 6px; font-size: 28px; line-height: 1.2; }
+  #stars span { opacity: .35; filter: grayscale(1) brightness(.6); }
+  #stars .won { opacity: 1; filter: none; animation: hop .45s; }
   #dots.rows { white-space: pre-line; font-size: min(44px, 6.5vw, calc(30vh / var(--rows))); } /* times tables: 3 × 4 is 3 rows of 4 */
   #dots:empty { display: none; }
   /* picture quizzes: a short question for a grown-up to read, one large picture, and light tiles */
@@ -138,7 +141,7 @@
   #quiz.pics #answers.four button { width: min(34vw, 26vh, 190px); height: min(34vw, 26vh, 190px); font-size: min(23vw, 17vh, 125px); }
   .shadow { display: inline-block; filter: brightness(0); opacity: .8; }
   .blob { width: 1em; height: 1em; border-radius: 47% 53% 58% 42% / 52% 44% 56% 48%; }
-  @media (prefers-color-scheme: dark) { #quiz.pics #answers button { background: #d8d0c4; --edge: #8576a3; } }
+  @media (prefers-color-scheme: dark) { #stars span { filter: grayscale(1); } #stars .won { filter: none; } #quiz.pics #answers button { background: #d8d0c4; --edge: #8576a3; } }
   #dots.count { animation: count .5s 3; }
   @keyframes count { 50% { transform: scale(1.18); } }
   #again { min-height: 48px; margin-top: 22px; font-size: 28px; padding: 8px 32px; border-radius: 28px; border: 0; background: var(--surface); }
@@ -210,6 +213,7 @@
     #quiz { padding-top: 8px; padding-bottom: calc(8px + var(--sb)); }
     #dots { margin: 4px 0 10px; }
     #dots.rows { font-size: min(44px, 6.5vw, calc(22vh / var(--rows))); }
+    #stars { flex-direction: column; } /* down the side, clear of the question */
     #quiz.pics #dots { margin: 2px 0 10px; }
     #quiz.pics #answers.four { flex-wrap: nowrap; max-width: none; }
     #quiz.pics #answers.four button { width: min(19vw, 38vh); height: min(19vw, 38vh); font-size: min(13vw, 26vh); }
@@ -314,6 +318,7 @@
 </div>
 
 <div id="quiz" class="overlay mid">
+  <div id="stars" aria-hidden="true"></div>
   <div id="q"></div>
   <div id="dots"></div>
   <div id="answers"></div>
@@ -748,12 +753,24 @@ const PICTURES = {
   },
 };
 
+const QUESTIONS = 3; // right answers needed in each quiz, with a star for each
+let right = 0, asked = []; // in this quiz
 let askAgain = null; // repeats the question after a wrong answer
 function askQuiz() {
   stopTick();
   try { player.pauseVideo(); } catch (_) {}
+  right = 0; asked = [];
+  drawStars();
+  nextQuestion();
+}
+function drawStars() {
+  $("stars").innerHTML = Array.from({ length: QUESTIONS }, (_, i) => `<span${i < right ? ' class="won"' : ""}>⭐</span>`).join("");
+}
+function nextQuestion() {
   clearTimeout(askAgain);
-  cur = makeQuestion();
+  let same; // the same question or picture isn't asked twice in one quiz
+  do { cur = makeQuestion(); same = cur.title + (cur.pics ? cur.hint || cur.choices.map(c => c.html).sort() : ""); } while (asked.includes(same));
+  asked.push(same);
   $("quiz").classList.toggle("pics", !!cur.pics);
   $("q").textContent = cur.title;
   $("dots").innerHTML = cur.hint;
@@ -779,8 +796,13 @@ function answer(c, btn) {
   clearTimeout(askAgain); // so the question doesn't talk over the praise
   if (c === cur.ans) {
     $("answers").style.display = "none"; $("again").style.display = "none";
+    if (cur.pics) $("q").textContent = $("dots").innerHTML = ""; // room for the happy TV
     $("yay").style.display = "block";
+    $("quizGear").style.display = "none"; // comes back with the next question
+    right++;
+    $("stars").children[right - 1].className = "won";
     say(cur.yes);
+    if (right < QUESTIONS) { setTimeout(nextQuestion, 2200); return; }
     if (testing) { // leave the timer alone and go back to the settings
       setTimeout(() => { Object.assign(cfg, testing); testing = null; show("quiz", false); show("settings", true); }, 2200);
       return;

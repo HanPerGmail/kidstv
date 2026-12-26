@@ -1,6 +1,6 @@
 # Kids TV
 
-A simple YouTube player for young children, for iPad and iPhone. Your child watches a playlist you choose, and a short quiz appears every few minutes of watching.
+A simple YouTube player for young children, for iPad and iPhone. Your child watches a playlist you choose, and a short quiz of 3 questions appears every few minutes of watching.
 
 **Open it here:** https://hanpergmail.github.io/kidstv/
 
