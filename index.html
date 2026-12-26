@@ -426,7 +426,7 @@ function makePlayer(first) { // first: { videoId, vars, then } to play at once
         if (single) { // picked from search, so there is no next one: choose again
           const bad = single;
           single = null; started = false;
-          lastResults = lastResults.filter(it => it.id.videoId !== bad);
+          lastResults = lastResults.filter(it => it.id !== bad); if ([100, 101, 150].includes(e.data)) forgetVideo(bad); // removed, or not allowed outside YouTube
           setView("search");
           if (view === "search") $("smsg").textContent = "🙈 That video can't play here. Pick another one!";
           return;
@@ -534,8 +534,7 @@ function refreshLists() {
   let at = -1;
   if (started && !single) { try { at = player.getPlaylistIndex(); } catch (_) {} }
   const mine = listIds.map((id, i) => ({ id, title: titles[id], img: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`, now: i === at, play: () => playFromList(i) }));
-  const found = lastResults.map(it => ({ id: it.id.videoId, title: plain(it.snippet.title), img: (it.snippet.thumbnails.medium || it.snippet.thumbnails.default).url,
-    now: it.id.videoId === single, play: () => playFromSearch(it.id.videoId) }));
+  const found = lastResults.map(({ id, title }) => ({ id, title, img: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`, now: id === single, play: () => playFromSearch(id) }));
   drawCards($("listGrid"), mine);
   drawCards($("results"), found); drawPicks();
   drawCards($("nextGrid"), single && found.length ? found : mine);
@@ -694,7 +693,7 @@ $("again").onclick = () => cur && sayQuestion(cur.a, cur.op === "+" ? "+" : "-",
 let lastResults = [];
 const plain = t => t.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
 const MAX_PAGES = 4; // 50 videos each; every page uses one of YouTube's 100 searches a day
-let nextPage = null; // { q, token, count } while there are more results to load
+let nextPage = null; // the saved search on screen, while it has more results to load
 let searchId = 0; // tells a late answer to an older search from the current one
 async function fetchResults(q, token) {
   const url = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=50"
@@ -729,35 +728,74 @@ function drawPicks() {
     box.appendChild(b);
   }
 }
-const searchCache = new Map(); // repeats of a search don't use up another of the 100 a day
+// Searches are kept on this device, so repeating one doesn't use up another of the 100 a day.
+// They are used for a day, then fetched again. An older one still shows if YouTube refuses;
+// YouTube's rules allow keeping results for at most 30 days.
+const DAY = 86400e3, MAX_SAVED = 40;
+let saved = {}; // search words -> { at, items: [{ id, title }], token, pages }
+try { saved = JSON.parse(localStorage.getItem("ntv_search")) || {}; } catch (_) {}
+function saveSearches() {
+  const keep = Object.entries(saved).filter(([, s]) => Date.now() - s.at < 30 * DAY).sort((a, b) => b[1].at - a[1].at).slice(0, MAX_SAVED);
+  saved = Object.fromEntries(keep);
+  try { localStorage.setItem("ntv_search", JSON.stringify(saved)); } catch (_) { /* storage is full: remembered until closed */ }
+}
+saveSearches(); // drops the ones that are too old
+function forgetSearches() { saved = {}; localStorage.removeItem("ntv_search"); }
+function forgetVideo(id) { // it can't play here, so don't offer it again
+  for (const s of Object.values(saved)) s.items = s.items.filter(it => it.id !== id);
+  saveSearches();
+}
+const asking = new Map(); // requests on their way, so quick repeated taps share one
+function askOnce(name, ask) {
+  if (!asking.has(name)) asking.set(name, ask().finally(() => asking.delete(name)));
+  return asking.get(name);
+}
+function addPage(s, data) {
+  const have = new Set(s.items.map(it => it.id)); // YouTube repeats some videos between pages
+  for (const it of data.items || []) if (!have.has(it.id.videoId)) s.items.push({ id: it.id.videoId, title: plain(it.snippet.title) });
+  s.token = data.nextPageToken || ""; s.pages++;
+}
+const firstPage = q => askOnce(q, async () => {
+  const s = { at: Date.now(), items: [], token: "", pages: 0 };
+  addPage(s, await fetchResults(q));
+  saved[q] = s; saveSearches();
+  return s;
+});
+const morePages = (q, s) => askOnce(q + "\n" + s.token, async () => { addPage(s, await fetchResults(q, s.token)); saveSearches(); });
 async function doSearch(query) {
-  const q = typeof query === "string" ? query : $("sq").value.trim();
+  const q = (typeof query === "string" ? query : $("sq").value).trim().replace(/\s+/g, " ").toLowerCase();
   if (!q || !cfg.apiKey || cfg.search === "off") return;
   const id = ++searchId;
-  $("sq").blur(); $("smsg").textContent = "…"; lastResults = []; nextPage = null; refreshLists();
-  try {
-    const data = searchCache.get(q) || await fetchResults(q);
-    searchCache.set(q, data);
-    if (id !== searchId) return;
-    searchProblem = "";
-    lastResults = data.items || [];
-    nextPage = data.nextPageToken ? { q, token: data.nextPageToken, count: 1 } : null;
-    $("smsg").textContent = lastResults.length ? "" : "🤷 Nothing found. Try another word!";
-    refreshLists(); $("search").scrollTop = 0;
-  } catch (e) { if (id === searchId) [$("smsg").textContent, searchProblem] = explain(e); }
+  $("sq").blur(); $("smsg").textContent = "…"; $("more").textContent = ""; lastResults = []; nextPage = null; refreshLists();
+  let s = Object.hasOwn(saved, q) ? saved[q] : null, problem = "";
+  if (!s || Date.now() - s.at >= DAY) {
+    try { s = await firstPage(q); }
+    catch (e) {
+      const [message, why] = explain(e);
+      if (id !== searchId) return;
+      if (!s) { $("smsg").textContent = message; searchProblem = why; return; }
+      problem = why; // the older results are better than none
+    }
+  }
+  if (id !== searchId || cfg.search === "off") return;
+  searchProblem = problem;
+  showSearch(q, s);
+  $("smsg").textContent = lastResults.length ? "" : "🤷 Nothing found. Try another word!";
+  $("search").scrollTop = 0;
+}
+function showSearch(q, s) {
+  lastResults = s.items.slice();
+  nextPage = s.token && s.pages < MAX_PAGES ? { q, s } : null;
+  refreshLists();
 }
 async function loadMore() {
   if (!nextPage || cfg.search === "off") return;
-  const { q, token, count } = nextPage, id = searchId;
+  const { q, s } = nextPage, id = searchId;
   nextPage = null; // one page at a time
   $("more").textContent = "Loading more…";
   try {
-    const data = await fetchResults(q, token);
-    if (id !== searchId || cfg.search === "off") return;
-    const have = new Set(lastResults.map(it => it.id.videoId)); // YouTube repeats some videos between pages
-    lastResults = lastResults.concat((data.items || []).filter(it => !have.has(it.id.videoId)));
-    if (data.nextPageToken && count + 1 < MAX_PAGES) nextPage = { q, token: data.nextPageToken, count: count + 1 };
-    refreshLists();
+    await morePages(q, s);
+    if (id === searchId && cfg.search !== "off") showSearch(q, s);
   } catch (_) { /* keep what is already there */ }
   finally { if (id === searchId) $("more").textContent = ""; }
 }
@@ -824,7 +862,7 @@ $("sSave").onclick = () => {
   cfg.list = list; cfg.apiKey = $("sKey").value.trim();
   cfg.minutes = Math.max(1, Number($("sMin").value) || 10);
   cfg.lang = $("sLang").value; cfg.ops = $("sOps").value; cfg.search = $("sSearch").value; cfg.picks = $("sPicks").value.trim();
-  if (newKey) { searchProblem = ""; searchCache.clear(); }
+  if (newKey) { searchProblem = ""; forgetSearches(); }
   if (cfg.search === "off") lastResults = [];
   save(); show("settings", false); updateBar();
   $("msg").textContent = "";
