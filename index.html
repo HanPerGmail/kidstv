@@ -382,7 +382,7 @@
 <script>
 // ---------- settings (stored on this device) ----------
 const DEF = { list: "", apiKey: "", minutes: 10, lang: "off", ops: "both", search: "on",
-  picks: "🦕 Dinosaurs, 🚂 Trains, 🔢 Numbers, 🐶 Puppies, 🚒 Fire trucks, 🎵 Songs, 🎨 Drawing" };
+  picks: "🦕 Dinosaurs, 🚂 Trains, 🔢 Numbers, 🔤 ABC phonics, 🐶 Puppies, 🚒 Fire trucks, 🎵 Songs, 🎨 Drawing" };
 let cfg = Object.assign({}, DEF, JSON.parse(localStorage.getItem("ntv_cfg") || "{}"));
 const save = () => localStorage.setItem("ntv_cfg", JSON.stringify(cfg));
 if (!localStorage.getItem("ntv_numbers")) { // once: give devices with saved settings the Numbers picture too
@@ -390,6 +390,12 @@ if (!localStorage.getItem("ntv_numbers")) { // once: give devices with saved set
   else if (cfg.picks && !/numbers|🔢/i.test(cfg.picks)) cfg.picks += ", 🔢 Numbers"; // keep the parent's own pictures
   if (localStorage.getItem("ntv_cfg")) save();
   localStorage.setItem("ntv_numbers", 1);
+}
+if (!localStorage.getItem("ntv_phonics")) { // once: the same for ABC phonics, next to Numbers where there is one
+  if (cfg.picks && !/phonics|\babc\b|🔤/i.test(cfg.picks))
+    cfg.picks = cfg.picks.includes("🔢 Numbers") ? cfg.picks.replace("🔢 Numbers", "🔢 Numbers, 🔤 ABC phonics") : cfg.picks + ", 🔤 ABC phonics";
+  if (localStorage.getItem("ntv_cfg")) save();
+  localStorage.setItem("ntv_phonics", 1);
 }
 let watched = Number(localStorage.getItem("ntv_watched") || 0); // seconds since last quiz
 
