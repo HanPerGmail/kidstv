@@ -127,7 +127,7 @@
   #answers button:nth-child(2) { background: #8e24aa; --edge: #641579; }
   #answers button:nth-child(3) { background: #d84a00; --edge: #9c3500; }
   #answers button:disabled { opacity: .2; transform: scale(.8); }
-  #stars { position: absolute; top: calc(18px + var(--st)); left: calc(16px + var(--sl)); display: flex; gap: 6px; font-size: 28px; line-height: 1.2; }
+  #stars { position: absolute; top: calc(18px + var(--st)); left: calc(16px + var(--sl)); display: flex; gap: .15em; font-size: min(28px, calc((100vw - 90px) / var(--n, 3) / 1.4)); line-height: 1.2; } /* up to 10 stars fit beside the gear */
   #stars span { opacity: .35; filter: grayscale(1) brightness(.6); }
   #stars .won { opacity: 1; filter: none; animation: hop .45s; }
   #dots.rows { white-space: pre-line; text-align: left; font-size: min(44px, 6.5vw, calc(30vh / var(--rows))); } /* times tables: 3 × 4 is 3 rows of 4 */
@@ -213,7 +213,7 @@
     #quiz { padding-top: 8px; padding-bottom: calc(8px + var(--sb)); }
     #dots { margin: 4px 0 10px; }
     #dots.rows { font-size: min(44px, 6.5vw, calc(22vh / var(--rows))); }
-    #stars { flex-direction: column; } /* down the side, clear of the question */
+    #stars { flex-direction: column; font-size: min(28px, calc((100vh - 30px) / var(--n, 3) / 1.4)); } /* down the side, clear of the question */
     #quiz.pics #dots { margin: 2px 0 10px; }
     #quiz.pics #answers.four { flex-wrap: nowrap; max-width: none; }
     #quiz.pics #answers.four button { width: min(19vw, 38vh); height: min(19vw, 38vh); font-size: min(13vw, 26vh); }
@@ -367,6 +367,8 @@
     </optgroup>
   </select>
   <div id="opsNote" class="hint"></div>
+  <label>After a wrong answer</label>
+  <select id="sExtra"><option value="off">Keep the quiz at 3 questions</option><option value="on">Add an extra question (up to 10 in all)</option></select>
   <label>Passcode for these settings</label>
   <button id="sPass">Change passcode</button>
   <button id="sTap">Tap test (for finding button problems)</button>
@@ -381,7 +383,7 @@
 
 <script>
 // ---------- settings (stored on this device) ----------
-const DEF = { list: "", apiKey: "", minutes: 10, lang: "off", ops: "both", search: "on",
+const DEF = { list: "", apiKey: "", minutes: 10, lang: "off", ops: "both", extra: "off", search: "on",
   picks: "🦕 Dinosaurs, 🚂 Trains, 🔢 Numbers, 🔤 ABC phonics, 🐶 Puppies, 🚒 Fire trucks, 🎵 Songs, 🎨 Drawing" };
 let cfg = Object.assign({}, DEF, JSON.parse(localStorage.getItem("ntv_cfg") || "{}"));
 const save = () => localStorage.setItem("ntv_cfg", JSON.stringify(cfg));
@@ -768,23 +770,24 @@ const PICTURES = {
   },
 };
 
-const QUESTIONS = 3; // right answers needed in each quiz, with a star for each
-let right = 0, asked = []; // in this quiz
+const QUESTIONS = 3, MOST = 10; // right answers needed in each quiz, with a star for each; wrong answers can add more, up to MOST
+let needed = QUESTIONS, right = 0, asked = []; // in this quiz
 let askAgain = null; // repeats the question after a wrong answer
 function askQuiz() {
   stopTick();
   try { player.pauseVideo(); } catch (_) {}
-  right = 0; asked = [];
+  needed = QUESTIONS; right = 0; asked = [];
   drawStars();
   nextQuestion();
 }
 function drawStars() {
-  $("stars").innerHTML = Array.from({ length: QUESTIONS }, (_, i) => `<span${i < right ? ' class="won"' : ""}>⭐</span>`).join("");
+  $("stars").style.setProperty("--n", needed);
+  $("stars").innerHTML = Array.from({ length: needed }, (_, i) => `<span${i < right ? ' class="won"' : ""}>⭐</span>`).join("");
 }
 function nextQuestion() {
   clearTimeout(askAgain);
-  let same; // the same question or picture isn't asked twice in one quiz
-  do { cur = makeQuestion(); same = cur.title + (cur.pics ? cur.hint || cur.choices.map(c => c.html).sort() : ""); } while (asked.includes(same));
+  let same; // not one of the last 4 questions again. There are only 5 colors, so a longer memory could leave nothing to ask
+  do { cur = makeQuestion(); same = cur.title + (cur.pics ? cur.hint || cur.choices.map(c => c.html).sort() : ""); } while (asked.slice(-4).includes(same));
   asked.push(same);
   $("quiz").classList.toggle("pics", !!cur.pics);
   $("q").textContent = cur.title;
@@ -817,7 +820,7 @@ function answer(c, btn) {
     right++;
     $("stars").children[right - 1].className = "won";
     say(cur.yes);
-    if (right < QUESTIONS) { setTimeout(nextQuestion, 2200); return; }
+    if (right < needed) { setTimeout(nextQuestion, 2200); return; }
     if (testing) { // leave the timer alone and go back to the settings
       setTimeout(() => { Object.assign(cfg, testing); testing = null; show("quiz", false); show("settings", true); }, 2200);
       return;
@@ -825,6 +828,8 @@ function answer(c, btn) {
     watched = 0; localStorage.setItem("ntv_watched", 0); updateBar();
     setTimeout(() => { show("quiz", false); resumeWatching(); }, 2200);
   } else {
+    if (cfg.extra === "on" && !cur.missed && needed < MOST) { needed++; drawStars(); } // once for each question
+    cur.missed = true;
     btn.classList.add("shake");
     setTimeout(() => { btn.disabled = true; }, 400); // fades out, so it can't be picked again
     const d = $("dots"); d.classList.remove("count"); void d.offsetWidth; d.classList.add("count"); // look here: count or compare these
@@ -1080,7 +1085,7 @@ $("sPass").onclick = () => {
   show("settings", false);
   openGate("choose", () => { show("settings", true); $("sNote").textContent = "✓ Passcode changed."; });
 };
-const FIELDS = ["sList", "sMin", "sKey", "sSearch", "sPicks", "sLang", "sOps"];
+const FIELDS = ["sList", "sMin", "sKey", "sSearch", "sPicks", "sLang", "sOps", "sExtra"];
 const formState = () => JSON.stringify(FIELDS.map(id => $(id).value));
 let openState = "", closing = false; // closing: warned once about unsaved changes
 function calm() { closing = false; $("sNote").textContent = ""; $("sClose").textContent = "Close"; }
@@ -1091,7 +1096,7 @@ function noteOps() {
 }
 $("sOps").addEventListener("input", noteOps); $("sLang").addEventListener("input", noteOps);
 function openSettings() {
-  $("sList").value = cfg.list; $("sKey").value = cfg.apiKey; $("sMin").value = cfg.minutes; $("sLang").value = cfg.lang; $("sOps").value = cfg.ops; $("sSearch").value = cfg.search; $("sPicks").value = cfg.picks;
+  $("sList").value = cfg.list; $("sKey").value = cfg.apiKey; $("sMin").value = cfg.minutes; $("sLang").value = cfg.lang; $("sOps").value = cfg.ops; $("sExtra").value = cfg.extra; $("sSearch").value = cfg.search; $("sPicks").value = cfg.picks;
   $("keyNote").textContent = searchProblem; $("listNote").textContent = videoProblem;
   calm(); noteOps(); openState = formState();
   show("settings", true);
@@ -1104,7 +1109,7 @@ $("sSave").onclick = () => {
   }
   cfg.list = list; cfg.apiKey = $("sKey").value.trim();
   cfg.minutes = Math.max(1, Number($("sMin").value) || 10);
-  cfg.lang = $("sLang").value; cfg.ops = $("sOps").value; cfg.search = $("sSearch").value; cfg.picks = $("sPicks").value.trim();
+  cfg.lang = $("sLang").value; cfg.ops = $("sOps").value; cfg.extra = $("sExtra").value; cfg.search = $("sSearch").value; cfg.picks = $("sPicks").value.trim();
   if (newKey) { searchProblem = ""; forgetSearches(); }
   if (cfg.search === "off") lastResults = [];
   save(); show("settings", false); updateBar();
@@ -1115,8 +1120,8 @@ $("sSave").onclick = () => {
   if (changed || newKey) loadTitles();
 };
 $("sQuiz").onclick = () => { // tries the choices on screen, saved or not
-  testing = { ops: cfg.ops, lang: cfg.lang };
-  cfg.ops = $("sOps").value; cfg.lang = $("sLang").value;
+  testing = { ops: cfg.ops, extra: cfg.extra, lang: cfg.lang };
+  cfg.ops = $("sOps").value; cfg.extra = $("sExtra").value; cfg.lang = $("sLang").value;
   show("settings", false); askQuiz();
 };
 $("sReset").onclick = () => {
