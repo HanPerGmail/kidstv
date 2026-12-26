@@ -18,15 +18,39 @@
   :root {
     --st: env(safe-area-inset-top, 0px); --sr: env(safe-area-inset-right, 0px);
     --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px);
-    --navB: calc(84px + var(--sb)); --navL: 0px;
+    --navB: calc(92px + var(--sb)); --navL: 0px;
     --videoH: min(56.25vw, 60vh);
+    /* soft and warm, with no pure white, so it is easy on the eyes */
+    color-scheme: light dark;
+    --ink: #2d2a4a; --yellow: #fbd25a; --coral: #f58a72; --green: #6cc68a;
+    --page: #cfe5ee; --surface: #fffaf0; --text: var(--ink); --quiet: #6b6885; --line: #b9b6cc; --track: #e6e0d6; --warn: #a33b00;
+    --t1: #fae3a0; --t2: #f8cbbc; --t3: #bcdcee; --t4: #dacdf2;
+  }
+  /* each screen has its own colour, so children can tell where they are without reading */
+  :root[data-view=list] { --page: #f8ddd0; }
+  :root[data-view=search] { --page: #d5ead2; }
+  /* evening: dim, following the device's own light or dark setting */
+  @media (prefers-color-scheme: dark) {
+    :root { --page: #1d2a36; --surface: #2b2a3c; --text: #f3ead9; --quiet: #aca8c4; --line: #5d5a78; --track: #45435a; --warn: #ffb48f;
+      --yellow: #e3bb50; --coral: #d97863; --green: #5aa876; --t1: #5a4d2a; --t2: #5f3d38; --t3: #2c4c61; --t4: #4b3f66; }
+    :root[data-view=list] { --page: #33262a; }
+    :root[data-view=search] { --page: #1f3029; }
+    img { filter: brightness(.85); }
+    #nav #navList.on { background: #cf8d7e; }
+    #nav #navSearch.on { background: #7fb48b; }
   }
   * { box-sizing: border-box; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; height: 100%; width: 100%; background: #111; color: #fff; font-family: -apple-system, "PingFang TC", sans-serif; overflow: hidden; }
-  button { font-family: inherit; touch-action: none; color: #222; transition: transform .1s, opacity .1s; }
+  html, body { margin: 0; height: 100%; width: 100%; background: var(--page); color: var(--text); font-family: ui-rounded, "SF Pro Rounded", -apple-system, "PingFang TC", sans-serif; overflow: hidden; }
+  button { font-family: inherit; touch-action: none; color: var(--text); transition: transform .1s, opacity .1s; }
   .card, .pick { touch-action: manipulation; }
   button.press { transform: scale(.93); opacity: .7; }
-  input, select { -webkit-user-select: text; user-select: text; }
+  input, select { -webkit-user-select: text; user-select: text; font-family: inherit; color: var(--text); }
+  ::placeholder { color: var(--quiet); opacity: 1; }
+  svg { display: block; width: 1em; height: 1em; }
+  .big { --blink: blink 4s infinite; } /* only the large TV blinks */
+  .eyes { animation: var(--blink, none); transform-origin: 32px 34px; }
+  @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+  @keyframes hop { 0%, 100% { transform: none; } 40% { transform: translateY(-14%) rotate(-5deg); } 70% { transform: translateY(-5%) rotate(5deg); } }
 
   /* watch screen */
   #wrap { position: absolute; top: var(--st); left: var(--navL); right: var(--sr); bottom: var(--navB); }
@@ -34,23 +58,30 @@
   #next { display: none; }
 
   /* navigation */
-  #nav { position: absolute; left: 0; right: 0; bottom: 0; height: var(--navB); z-index: 20; display: flex; justify-content: center; gap: 4px; padding: 8px calc(8px + var(--sr)) var(--sb) calc(8px + var(--sl)); background: #16203a; }
-  #nav button { flex: 1 1 0; min-width: 0; max-width: 170px; margin: 2px 0 4px; padding: 0; border: 0; border-radius: 16px; background: none; color: #fff; font-size: 13px; font-weight: 600; }
-  #nav span { display: block; font-size: 36px; line-height: 1.2; }
-  #nav button.on { background: #ffca28; color: #222; }
-  #bar { position: absolute; left: 0; top: 0; height: 5px; width: var(--p, 0%); background: #4caf50; transition: width 1s linear, height 1s linear; }
-  #nav.soon #bar { background: #ff7043; }
+  #nav { position: absolute; left: 0; right: 0; bottom: 0; height: var(--navB); z-index: 20; display: flex; justify-content: center; gap: 6px; padding: 24px calc(10px + var(--sr)) calc(4px + var(--sb)) calc(10px + var(--sl)); background: var(--surface); border-radius: 24px 24px 0 0; }
+  #nav button { flex: 1 1 0; min-width: 0; max-width: 170px; margin: 0; padding: 0; border: 0; border-radius: 20px; background: none; font-size: 13px; font-weight: 700; }
+  #nav span { display: flex; justify-content: center; font-size: 38px; margin-bottom: 1px; }
+  #nav button.on { background: var(--yellow); color: var(--ink); }
+  #nav #navList.on { background: #f3b3a2; }
+  #nav #navSearch.on { background: #a3d8ae; }
+  #nav button.on svg { animation: hop .45s; }
+  #nav #gear { color: var(--quiet); } /* for grown-ups, so it stays quiet */
+  /* quiz timer: a track that fills up towards the quiz apple */
+  #bar { position: absolute; left: calc(20px + var(--sl)); right: calc(20px + var(--sr)); top: 10px; height: 6px; border-radius: 3px; background: var(--track); }
+  #bar::before { content: ""; position: absolute; left: 0; top: 0; height: 100%; width: var(--p, 0%); border-radius: 3px; background: var(--green); transition: width 1s linear, height 1s linear; }
+  #bar svg { position: absolute; right: -6px; top: -8px; font-size: 20px; }
+  #nav.soon #bar::before { background: #ff7043; }
   #nav.soon #navWatch span { animation: count 1s infinite; }
 
   /* watching sideways: the video takes the screen. This button brings the menu back, and its ring is the quiz timer.
      It has its own strip, because YouTube allows nothing in front of its player. */
-  #menuBtn { display: none; position: absolute; z-index: 20; width: 48px; height: 48px; padding: 4px; border: 0; border-radius: 50%; background: conic-gradient(#4caf50 var(--p, 0%), #444 0); }
-  #menuBtn span { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: 50%; background: #16203a; color: #fff; font-size: 20px; font-weight: 700; }
+  #menuBtn { display: none; position: absolute; z-index: 20; width: 48px; height: 48px; padding: 4px; border: 0; border-radius: 50%; background: conic-gradient(var(--green) var(--p, 0%), #444 0); }
+  #menuBtn span { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: 50%; background: var(--ink); color: #fff; font-size: 20px; font-weight: 700; }
   #menuBtn.soon { background: conic-gradient(#ff7043 var(--p, 0%), #444 0); }
-  #menuBtn.soon span { background: #ffca28; color: #222; animation: count 1s infinite; }
+  #menuBtn.soon span { background: var(--yellow); color: var(--ink); animation: count 1s infinite; }
 
   /* screens */
-  .overlay { position: absolute; inset: 0; z-index: 25; display: none; flex-direction: column; align-items: center; overflow-y: auto; -webkit-overflow-scrolling: touch; background: #1e2a44; text-align: center;
+  .overlay { position: absolute; inset: 0; z-index: 25; display: none; flex-direction: column; align-items: center; overflow-y: auto; -webkit-overflow-scrolling: touch; background: var(--page); text-align: center;
     padding: calc(16px + var(--st)) calc(16px + var(--sr)) calc(16px + var(--sb)) calc(16px + var(--sl)); }
   .overlay.show { display: flex; }
   .overlay > * { flex-shrink: 0; }
@@ -58,68 +89,73 @@
   .pane { z-index: 10; left: var(--navL); bottom: var(--navB); padding-left: 16px; padding-bottom: 16px; }
 
   #msg { white-space: pre-line; }
-  #start .tv { font-size: min(90px, 22vh); line-height: 1.2; }
-  #startBtn { font-size: 48px; padding: 20px 56px; border-radius: 28px; border: 0; background: #ffca28; font-weight: 700; }
-  .note { font-size: 20px; color: #ffca28; max-width: 640px; }
+  #start .tv { font-size: min(230px, 38vh, 56vw); }
+  #startBtn { display: flex; margin-top: 12px; font-size: min(56px, 13vh); padding: .3em 1.1em; border-radius: 1em; border: 0; background: var(--coral); box-shadow: 0 6px 0 #c4604a; }
+  #startBtn.press, #answers button.press { transform: translateY(5px); box-shadow: none; opacity: 1; }
+  .note { font-size: 20px; font-weight: 600; max-width: 640px; }
   .note:not(:empty) { margin: 16px 0; }
 
   /* video cards */
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 42%), 1fr)); gap: 14px; width: 100%; max-width: 1100px; }
-  .card { padding: 0; border: 3px solid transparent; background: #ffffff14; color: #fff; border-radius: 18px; overflow: hidden; text-align: left; }
-  .card.now { border-color: #ffca28; }
-  .card img { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; background: #0004; }
-  .card div { font-size: 16px; line-height: 1.35; margin: 8px 10px; height: 2.7em; overflow: hidden; }
+  .card { display: flex; flex-direction: column; padding: 5px; border: 0; background: var(--surface); border-radius: 22px; overflow: hidden; text-align: left; }
+  .card.now { background: var(--yellow); color: var(--ink); }
+  .card img { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; background: #0001; border-radius: 17px; }
+  .card div { font-size: 15px; font-weight: 600; line-height: 1.3; margin: 7px 8px 6px; height: 2.6em; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 
   #sbar { display: flex; gap: 10px; width: 100%; max-width: 900px; margin-bottom: 16px; }
-  #sq { flex: 1; min-width: 0; height: 56px; font-size: 22px; padding: 0 18px; border-radius: 18px; border: 0; }
-  #sGo { width: 68px; font-size: 26px; padding: 0; border-radius: 18px; border: 0; background: #ffca28; }
+  #sq { flex: 1; min-width: 0; height: 56px; font-size: 22px; padding: 0 22px; border-radius: 28px; border: 0; background: var(--surface); }
+  #sGo { display: flex; align-items: center; justify-content: center; width: 72px; font-size: 34px; padding: 0; border-radius: 28px; border: 0; background: var(--yellow); color: var(--ink); }
 
   /* picture shortcuts: big tiles at first, one sliding row once there are results */
   #picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; width: 100%; max-width: 900px; }
-  .pick { border: 0; border-radius: 18px; padding: 12px 8px; background: #ffffff1f; color: #fff; font-size: 16px; font-weight: 600; }
-  .pick span { display: block; font-size: 48px; line-height: 1.25; }
+  .pick { border: 0; border-radius: 26px; padding: 14px 8px; background: var(--t1); font-size: 17px; font-weight: 700; }
+  .pick:nth-child(4n+2) { background: var(--t2); }
+  .pick:nth-child(4n+3) { background: var(--t3); }
+  .pick:nth-child(4n) { background: var(--t4); }
+  .pick span { display: block; font-size: 56px; line-height: 1.25; }
   #picks.row1 { display: flex; overflow-x: auto; margin-bottom: 14px; }
-  #picks.row1 .pick { flex: none; padding: 6px 14px; }
+  #picks.row1 .pick { flex: none; padding: 6px 16px; border-radius: 20px; font-size: 14px; }
   #picks.row1 .pick span { font-size: 28px; }
   #picks:empty { display: none; }
 
   /* quiz */
-  #quizGear { position: absolute; top: calc(10px + var(--st)); right: calc(10px + var(--sr)); width: 52px; height: 52px; padding: 0; font-size: 26px; border: 0; border-radius: 26px; background: #ffffff1f; }
+  #quiz { background: var(--t4); }
+  #quizGear { position: absolute; top: calc(10px + var(--st)); right: calc(10px + var(--sr)); width: 52px; height: 52px; padding: 10px; font-size: 32px; border: 0; border-radius: 26px; background: none; color: var(--quiet); }
   #q { font-size: min(12vw, 22vh, 120px); font-weight: 800; letter-spacing: .04em; white-space: nowrap; line-height: 1.2; }
   #dots { max-width: 100%; font-size: min(44px, 6.5vw, 9vh); margin: 8px 0 20px; line-height: 1.25; }
   #answers { display: flex; gap: min(28px, 4vw); justify-content: center; }
-  #answers button { width: min(24vw, 30vh, 150px); height: min(24vw, 30vh, 150px); font-size: min(14vw, 18vh, 90px); padding: 0; font-weight: 800; border-radius: 22%; border: 0; color: #fff; }
-  #answers button:nth-child(1) { background: #1e88e5; }
-  #answers button:nth-child(2) { background: #8e24aa; }
-  #answers button:nth-child(3) { background: #d84a00; }
+  #answers button { width: min(24vw, 30vh, 150px); height: min(24vw, 30vh, 150px); font-size: min(14vw, 18vh, 90px); padding: 0; font-weight: 800; border-radius: 28%; border: 0; color: #fff; box-shadow: 0 6px 0 var(--edge); }
+  #answers button:nth-child(1) { background: #1e88e5; --edge: #1565b0; }
+  #answers button:nth-child(2) { background: #8e24aa; --edge: #641579; }
+  #answers button:nth-child(3) { background: #d84a00; --edge: #9c3500; }
   #answers button:disabled { opacity: .2; transform: scale(.8); }
   #dots.count { animation: count .5s 3; }
   @keyframes count { 50% { transform: scale(1.18); } }
-  #again { min-height: 48px; margin-top: 18px; font-size: 28px; padding: 8px 32px; border-radius: 20px; border: 0; background: #ffffff33; color: #fff; }
+  #again { min-height: 48px; margin-top: 22px; font-size: 28px; padding: 8px 32px; border-radius: 28px; border: 0; background: var(--surface); }
   .shake { animation: shake .4s; }
   @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-18px)} 75%{transform:translateX(18px)} }
-  #yay { font-size: min(140px, 34vh); display: none; }
+  #yay { font-size: min(240px, 50vh, 56vw); display: none; animation: hop .7s infinite; }
 
   /* grown-ups */
-  #gate, #settings { background: #222; z-index: 30; }
+  #gate, #settings { background: var(--surface); z-index: 30; }
   h2 { margin: 8px 0 12px; }
   #gateQ { font-size: 48px; font-weight: 700; margin-bottom: 14px; white-space: nowrap; }
-  #gateA { width: 160px; height: 60px; font-size: 34px; border-radius: 14px; border: 0; text-align: center; }
+  #gateA { width: 160px; height: 60px; font-size: 34px; border-radius: 14px; border: 2px solid var(--line); background: var(--surface); text-align: center; }
   .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 20px; }
-  .row button { min-height: 50px; font-size: 19px; padding: 8px 22px; border-radius: 14px; border: 0; background: #eee; }
+  .row button { min-height: 50px; font-size: 19px; padding: 8px 22px; border-radius: 25px; border: 0; background: var(--track); font-weight: 600; }
   .row button.go { background: #2e7d32; color: #fff; }
   #settings label { display: block; font-size: 17px; margin: 12px 0 5px; text-align: left; width: 100%; max-width: 600px; }
-  #settings input, #settings select { width: 100%; max-width: 600px; height: 48px; font-size: 18px; padding: 0 12px; border-radius: 10px; border: 0; background: #fff; color: #222; }
+  #settings input, #settings select { width: 100%; max-width: 600px; height: 48px; font-size: 18px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); }
   #settings { padding-bottom: 0; }
-  #settings .row { position: sticky; bottom: 0; width: 100%; padding: 12px 0 calc(12px + var(--sb)); background: #222; }
+  #settings .row { position: sticky; bottom: 0; width: 100%; padding: 12px 0 calc(12px + var(--sb)); background: var(--surface); }
 
-  .hint { width: 100%; max-width: 600px; margin: 6px 0 0; text-align: left; font-size: 15px; color: #ffca28; }
+  .hint { width: 100%; max-width: 600px; margin: 6px 0 0; text-align: left; font-size: 15px; font-weight: 600; color: var(--warn); }
   .hint:empty { display: none; }
   #settings .row .hint { max-width: none; margin: 0; text-align: center; }
-  #sTap { margin-top: 16px; min-height: 44px; border: 0; background: none; color: #bbb; font-size: 15px; text-decoration: underline; }
+  #sTap { margin-top: 16px; min-height: 44px; border: 0; background: none; color: var(--quiet); font-size: 15px; text-decoration: underline; }
   #tapInfo { position: absolute; z-index: 90; left: 50%; top: 42%; transform: translate(-50%, -50%); width: max-content; max-width: 92vw; padding: 10px 12px; border-radius: 10px; background: #000d; color: #fff; font: 13px/1.45 ui-monospace, Menlo, monospace; white-space: pre-wrap; pointer-events: none; }
   #tapDot { position: absolute; z-index: 91; width: 36px; height: 36px; margin: -18px 0 0 -18px; border: 4px solid #f0f; border-radius: 50%; pointer-events: none; }
-  #retry { font-size: 24px; padding: 14px 32px; border: 0; border-radius: 20px; background: #fff; display: none; }
+  #retry { font-size: 24px; padding: 14px 32px; border: 0; border-radius: 28px; background: var(--surface); font-weight: 700; display: none; }
 
   /* upright: video on top, more videos underneath */
   @media (orientation: portrait) {
@@ -129,11 +165,13 @@
   }
   /* phone sideways: nav on the left, video uses the full height */
   @media (orientation: landscape) and (max-height: 500px) {
-    :root { --navB: 0px; --navL: calc(80px + var(--sl)); }
-    #nav { right: auto; top: 0; width: var(--navL); height: auto; flex-direction: column; gap: 0; padding: 6px 8px calc(6px + var(--sb)) calc(4px + var(--sl)); }
+    :root { --navB: 0px; --navL: calc(88px + var(--sl)); }
+    #nav { right: auto; top: 0; width: var(--navL); height: auto; flex-direction: column; gap: 0; padding: 6px 20px calc(6px + var(--sb)) calc(4px + var(--sl)); border-radius: 0 24px 24px 0; }
     #nav button { max-height: 84px; font-size: 12px; margin: 1px 0; }
-    #nav span { font-size: 30px; line-height: 1.2; }
-    #bar { left: auto; right: 0; top: auto; bottom: 0; width: 4px; height: var(--p, 0%); }
+    #nav span { font-size: 32px; }
+    #bar { left: auto; right: 8px; top: 20px; bottom: 26px; width: 6px; height: auto; }
+    #bar::before { width: 100%; height: var(--p, 0%); }
+    #bar svg { right: -5px; top: auto; bottom: -12px; font-size: 16px; }
     .pane { padding-bottom: calc(16px + var(--sb)); }
     /* one line, so the number keyboard doesn't cover OK */
     #gate { flex-direction: row; flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: 10px 16px; }
@@ -147,14 +185,15 @@
   }
   /* tablet: buttons about 2 cm tall, which suits small fingers */
   @media (min-width: 700px) and (min-height: 600px) {
-    :root { --navB: calc(116px + var(--sb)); }
+    :root { --navB: calc(126px + var(--sb)); }
     #nav button { font-size: 18px; max-width: 200px; }
-    #nav span { font-size: 52px; }
+    #nav span { font-size: 58px; }
     #menuBtn { width: 60px; height: 60px; }
     #menuBtn span { font-size: 24px; }
   }
   /* tablet: a strip under the video */
   @media (orientation: landscape) {
+    :root.playing { --page: #111; } /* dark around the video, as in a cinema */
     :root.full { --navB: calc(68px + var(--sb)); }
     .full #nav { display: none; }
     .full #menuBtn { display: block; left: calc(16px + var(--sl)); bottom: calc(4px + var(--sb)); }
@@ -167,25 +206,64 @@
     .full #wrap { top: 0; right: max(0px, var(--side)); }
     .full #menuBtn { left: calc((var(--navL) - 48px) / 2); bottom: 24px; }
   }
+  @media (prefers-reduced-motion: reduce) { .eyes, #yay, #nav button.on svg { animation: none; } }
 </style>
 </head>
 <body>
+<!-- pictures, used with <use>. The TV with a face is the app's character. -->
+<svg style="display:none">
+  <g id="tvBody" stroke="#2d2a4a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M23 6l9 11 9-11M19 55v4M45 55v4" fill="none" stroke="currentColor"/>
+    <rect x="5" y="17" width="54" height="38" rx="13" fill="#fbd25a"/>
+    <rect x="13" y="24" width="38" height="24" rx="8" fill="#fffaf0"/>
+  </g>
+  <symbol id="i-tv" viewBox="0 0 64 64">
+    <use href="#tvBody"/>
+    <g class="eyes" fill="#2d2a4a"><circle cx="24.5" cy="33.5" r="2.8"/><circle cx="39.5" cy="33.5" r="2.8"/></g>
+    <circle cx="19.5" cy="39.5" r="2.4" fill="#ffb5a3"/><circle cx="44.5" cy="39.5" r="2.4" fill="#ffb5a3"/>
+    <path d="M27.5 38.5q4.5 5 9 0" fill="none" stroke="#2d2a4a" stroke-width="2.8" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-happy" viewBox="0 0 64 64">
+    <use href="#tvBody"/>
+    <path d="M21 34q3.5-4.5 7 0M36 34q3.5-4.5 7 0" fill="none" stroke="#2d2a4a" stroke-width="2.8" stroke-linecap="round"/>
+    <circle cx="19.5" cy="39.5" r="2.4" fill="#ffb5a3"/><circle cx="44.5" cy="39.5" r="2.4" fill="#ffb5a3"/>
+    <path d="M27 37.5h10q-.5 7-5 7t-5-7z" fill="#f58a72" stroke="#2d2a4a" stroke-width="2.2" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-heart" viewBox="0 0 64 64">
+    <path d="M32 56C12 43 5 31 9 20c4-11 18-11 23 0 5-11 19-11 23 0 4 11-3 23-23 36z" fill="#f58a72" stroke="#2d2a4a" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M27 24.5v15l12.5-7.5z" fill="#fff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-find" viewBox="0 0 64 64">
+    <path d="M42 42l13 13" stroke="currentColor" stroke-width="9" stroke-linecap="round"/>
+    <circle cx="27" cy="27" r="19" fill="#a9dcff" stroke="#2d2a4a" stroke-width="3.5"/>
+    <path d="M16.5 26q1-8 9-10" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-gear" viewBox="0 0 64 64">
+    <g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"><circle cx="32" cy="32" r="15"/><path d="M32 17v-7M32 54v-7M17 32h-7M54 32h-7M21.4 21.4l-5-5M47.6 47.6l-5-5M21.4 42.6l-5 5M47.6 16.4l-5 5"/></g>
+  </symbol>
+  <symbol id="i-apple" viewBox="0 0 64 64">
+    <path d="M32 21c-9-7-23-2-23 13 0 13 9 23 16 23 3 0 4-1.5 7-1.5s4 1.5 7 1.5c7 0 16-10 16-23 0-15-14-20-23-13z" fill="#f4503c" stroke="#2d2a4a" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M32 21q-1-8 3-13" fill="none" stroke="#2d2a4a" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M36 15q4-9 14-8-2 9-14 8z" fill="#5fcf80" stroke="#2d2a4a" stroke-width="2.5" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-play" viewBox="0 0 64 64"><path d="M20 13v38l32-19z" fill="#fff" stroke="#fff" stroke-width="10" stroke-linejoin="round"/></symbol>
+</svg>
 <div id="wrap"><div id="player"></div></div>
 <div id="next"><div id="nextGrid" class="grid"></div></div>
 
 <div id="nav">
-  <button id="navWatch"><span>📺</span>Watch</button>
-  <button id="navList"><span>🎬</span>My videos</button>
-  <button id="navSearch"><span>🔍</span>Search</button>
-  <button id="gear" aria-label="Parent settings"><span>⚙️</span>Parents</button>
-  <div id="bar"></div>
+  <button id="navWatch"><span><svg aria-hidden="true"><use href="#i-tv"/></svg></span>Watch</button>
+  <button id="navList"><span><svg aria-hidden="true"><use href="#i-heart"/></svg></span>My videos</button>
+  <button id="navSearch"><span><svg aria-hidden="true"><use href="#i-find"/></svg></span>Search</button>
+  <button id="gear" aria-label="Parent settings"><span><svg aria-hidden="true"><use href="#i-gear"/></svg></span>Parents</button>
+  <div id="bar"><svg aria-hidden="true"><use href="#i-apple"/></svg></div>
 </div>
 
 <button id="menuBtn" aria-label="Menu"><span>☰</span></button>
 
 <div id="start" class="overlay pane mid">
-  <div class="tv">📺</div>
-  <button id="startBtn" aria-label="Play">▶</button>
+  <div class="tv big"><svg aria-hidden="true"><use href="#i-tv"/></svg></div>
+  <button id="startBtn" aria-label="Play"><svg aria-hidden="true"><use href="#i-play"/></svg></button>
   <div id="msg" class="note"></div>
   <button id="retry">🔄 Try again</button>
 </div>
@@ -196,7 +274,7 @@
 </div>
 
 <div id="search" class="overlay pane">
-  <div id="sbar"><input id="sq" placeholder="Search" enterkeyhint="search" autocomplete="off"><button id="sGo" aria-label="Search">🔍</button></div>
+  <div id="sbar"><input id="sq" placeholder="Search" enterkeyhint="search" autocomplete="off"><button id="sGo" aria-label="Search"><svg aria-hidden="true"><use href="#i-find"/></svg></button></div>
   <div id="smsg" class="note"></div>
   <div id="picks"></div>
   <div id="results" class="grid"></div>
@@ -207,9 +285,9 @@
   <div id="q"></div>
   <div id="dots"></div>
   <div id="answers"></div>
-  <div id="yay">🎉</div>
+  <div id="yay"><svg aria-hidden="true"><use href="#i-happy"/></svg></div>
   <button id="again">🔊</button>
-  <button id="quizGear" aria-label="Parent settings">⚙️</button>
+  <button id="quizGear" aria-label="Parent settings"><svg aria-hidden="true"><use href="#i-gear"/></svg></button>
 </div>
 
 <div id="gate" class="overlay">
@@ -413,18 +491,19 @@ function loadList(index = lastIndex()) {
 let view = "watch";
 function setView(v) {
   if (v === "search" && cfg.search === "off") v = "list";
-  view = v;
+  view = v; document.documentElement.dataset.view = v; // picks the colour
   $("navSearch").style.display = cfg.search === "off" ? "none" : "";
   if (v !== "watch") { stopTick(); try { player.pauseVideo(); } catch (_) {} }
   show("start", v === "watch" && !started);
   show("list", v === "list"); show("search", v === "search");
   for (const [id, name] of [["navWatch", "watch"], ["navList", "list"], ["navSearch", "search"]]) $(id).classList.toggle("on", v === name);
-  if (v === "search") $("smsg").textContent = cfg.apiKey ? "" : "Grown-ups: tap ⚙️ Parents and add a YouTube API key to search.";
+  if (v === "search") $("smsg").textContent = cfg.apiKey ? "" : "Grown-ups: tap Parents and add a YouTube API key to search.";
   refreshLists(); updateBar(); openMenu(false);
 }
 let menuTimer = null;
 function openMenu(on) { // only matters sideways; upright the menu always shows
   clearTimeout(menuTimer);
+  document.documentElement.classList.toggle("playing", view === "watch" && started);
   document.documentElement.classList.toggle("full", view === "watch" && started && !on);
   if (on) menuTimer = setTimeout(() => openMenu(false), 3000);
 }
@@ -462,8 +541,8 @@ function refreshLists() {
   drawCards($("listGrid"), mine);
   drawCards($("results"), found); drawPicks();
   drawCards($("nextGrid"), single && found.length ? found : mine);
-  $("lmsg").textContent = mine.length ? "" : !src ? "Grown-ups: tap ⚙️ Parents to add a playlist." : badList ? "Grown-ups: YouTube can't find this playlist. Check the link in ⚙️ Parents, and that the playlist is Public or Unlisted."
-    : ready ? "Tap 📺 Watch to start your videos." : slow ? "📡 Can't reach YouTube. Tap 📺 Watch to try again." : "Loading…";
+  $("lmsg").textContent = mine.length ? "" : !src ? "Grown-ups: tap Parents to add a playlist." : badList ? "Grown-ups: YouTube can't find this playlist. Check the link in Parents, and that the playlist is Public or Unlisted."
+    : ready ? "Tap Watch to start your videos." : slow ? "📡 Can't reach YouTube. Tap Watch to try again." : "Loading…";
 }
 let titles = {}; // video id -> title, for the playlist
 let badList = false; // YouTube says the playlist doesn't exist or is private
@@ -536,7 +615,7 @@ function updateBar() {
   $("nav").classList.toggle("soon", soon);
   $("menuBtn").classList.toggle("soon", soon);
   $("menuBtn").firstChild.textContent = soon ? Math.max(0, left) : "☰";
-  $("navWatch").firstChild.textContent = soon ? "🍎" : "📺";
+  $("navWatch").querySelector("use").setAttribute("href", soon ? "#i-apple" : "#i-tv");
   $("navWatch").lastChild.data = soon ? "Quiz in " + Math.max(0, left) : "Watch";
   document.documentElement.style.setProperty("--p", Math.min(100, watched / (cfg.minutes * 60) * 100) + "%");
 }
@@ -635,7 +714,7 @@ function explain(e) {
     : /referer|referrer/i.test(m) ? "The API key's website restriction doesn't allow this page."
     : /has not been used|disabled|blocked/i.test(m) ? "The API key isn't allowed to use YouTube Data API v3."
     : /API key/i.test(m) ? "YouTube didn't accept this API key." : m;
-  return ["😴 Search is resting. Try 🎬 My videos!", "Search problem: " + why];
+  return ["😴 Search is resting. Try My videos!", "Search problem: " + why];
 }
 function drawPicks() {
   const box = $("picks"), on = cfg.apiKey && cfg.search !== "off", text = on ? cfg.picks : "";
@@ -697,7 +776,7 @@ function start() {
   if (!ready) { pending = start; if (!slow) $("msg").textContent = "Loading…"; return; }
   if (!loadList()) {
     if (cfg.apiKey && cfg.search !== "off") setView("search");
-    else $("msg").textContent = "Grown-ups: tap ⚙️ Parents to add a playlist.";
+    else $("msg").textContent = "Grown-ups: tap Parents to add a playlist.";
     return;
   }
   setView("watch");
@@ -846,7 +925,7 @@ $("sTap").onclick = () => {
   let last = "tap anywhere", count = 0;
   const draw = () => {
     const v = window.visualViewport || {}, d = document.documentElement, r = $("nav").getBoundingClientRect(), c = getComputedStyle(probe), f = Math.round;
-    info.textContent = ["TAP TEST 26 Dec F   turns " + turns,
+    info.textContent = ["TAP TEST 26 Dec G   turns " + turns,
       `returns ${returns} ${before}`,
       `window ${innerWidth}x${innerHeight}  screen ${screen.width}x${screen.height}`,
       `page ${d.clientHeight}/${d.scrollHeight}  scroll ${f(scrollY)}`,

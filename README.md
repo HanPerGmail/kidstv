@@ -9,6 +9,7 @@ A simple YouTube player for young children, for iPad and iPhone. Your child watc
 - Search can be turned off, so only your playlist is available
 - Settings are behind a times-table question
 - Works upright and sideways
+- A soft, warm look by day and a dim one when the device is in Dark Mode. To switch by itself in the evening, set **Settings → Display & Brightness → Automatic** on the device.
 
 ## What you need
 
@@ -42,7 +43,7 @@ Do this before entering any settings, because the icon and Safari can store sett
 
 ## 3. Enter your settings
 
-1. Tap ⚙️ **Parents** and answer the times-table question.
+1. Tap **Parents** and answer the times-table question.
 2. Fill in the settings:
 
 | Setting | What it does |
@@ -74,16 +75,16 @@ To finish, triple-click again and enter the passcode.
 - **No filter is perfect.** Strict filtering can miss things. For the most control, turn Search off and use your own playlist. YouTube's player may still suggest other videos when paused.
 - **Search limit:** YouTube allows 100 searches a day by default. Scrolling far down the results can use up to 4.
 - **Watching sideways:** the menu hides. Tap ☰ to bring it back for 3 seconds.
-- **During a quiz:** a parent can tap ⚙️, then **Reset timer**, to skip it.
+- **During a quiz:** a parent can tap the gear, then **Reset timer**, to skip it.
 
 ## If something goes wrong
 
 | Problem | Try this |
 | --- | --- |
-| "Search is resting" | Open ⚙️ Parents. The reason is shown under the API key. |
+| "Search is resting" | Open Parents. The reason is shown under the API key. |
 | My videos is empty | Check the playlist link, and that the playlist is Public or Unlisted. |
 | "Can't reach YouTube" | Check the internet connection, then tap **Try again**. If search works but videos don't, the device is probably blocking youtube.com. Check **Settings > Screen Time**, including any limit on YouTube. Allowing youtube.com also lets it open in Safari, so use Guided Access too. |
-| A video doesn't play | Open ⚙️ Parents. The reason is shown under the playlist link. |
+| A video doesn't play | Open Parents. The reason is shown under the playlist link. |
 | An update hasn't appeared | Close Kids TV fully and reopen it. It can take about 10 minutes. |
 
 ## Host your own copy
