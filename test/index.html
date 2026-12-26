@@ -89,9 +89,12 @@
   #msg { white-space: pre-line; }
   #start .tv { font-size: min(230px, 38vh, 56vw); }
   #startBtn { display: flex; margin-top: 12px; font-size: min(56px, 13vh); padding: .3em 1.1em; border-radius: 1em; border: 0; background: var(--coral); box-shadow: 0 6px 0 #c4604a; }
-  #startBtn.press, #answers button.press { transform: translateY(5px); box-shadow: none; opacity: 1; }
+  #startBtn.press, #goOn.press, #answers button.press { transform: translateY(5px); box-shadow: none; opacity: 1; }
   .note { font-size: 20px; font-weight: 600; max-width: 640px; }
   .note:not(:empty) { margin: 16px 0; }
+
+  /* pause screen */
+  #goOn { display: flex; align-items: center; gap: .35em; margin: min(20px, 3vh) 0 min(30px, 5vh); padding: .4em .9em; font-size: min(44px, 11vh, 10vw); font-weight: 800; border: 0; border-radius: 1em; background: var(--coral); color: #fff; box-shadow: 0 6px 0 #c4604a; }
 
   /* video cards */
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 42%), 1fr)); gap: 14px; width: 100%; max-width: 1100px; }
@@ -304,6 +307,11 @@
   <button id="retry">🔄 Try again</button>
 </div>
 
+<div id="pause" class="overlay pane">
+  <button id="goOn"><svg aria-hidden="true"><use href="#i-play"/></svg>Continue</button>
+  <div id="pauseGrid" class="grid"></div>
+</div>
+
 <div id="list" class="overlay pane">
   <div id="lmsg" class="note"></div>
   <div id="listGrid" class="grid"></div>
@@ -342,7 +350,7 @@
 </div>
 
 <div id="settings" class="overlay mid">
-  <h2>Parent settings (test version)</h2>
+  <h2>Parent settings (test: pause screen)</h2>
   <label>YouTube playlist link or ID (or video links, one per line)</label>
   <input id="sList" placeholder="https://www.youtube.com/playlist?list=...">
   <div id="listNote" class="hint"></div>
@@ -382,7 +390,7 @@
 </div>
 
 <script>
-// ---------- TEST VERSION: plays from www.youtube-nocookie.com, so that youtube.com can stay blocked ----------
+// ---------- TEST VERSION: the pause screen ----------
 // It keeps its own copy of the settings under other names and never writes the live version's.
 const TEST = "test_";
 const store = {
@@ -422,6 +430,7 @@ function show(id, on) {
   $(id).classList.toggle("show", on);
   // YouTube allows nothing in front of its player, so hide it whenever another screen is open
   $("wrap").style.visibility = document.querySelector(".overlay.show") ? "hidden" : "";
+  if (!on) pauseSoon(); // the video behind it may still be paused
 }
 
 // ---------- parse playlist / video links ----------
@@ -439,50 +448,6 @@ function parseList(text) {
 }
 
 // ---------- YouTube player ----------
-// YouTube's own script for controlling the player comes only from www.youtube.com, which is blocked here.
-// This small stand-in sends YouTube's embedded player the same messages that script sends (as read on 26 Dec 2026).
-// YouTube doesn't document these messages, so it could change them. The player itself is not changed in any way.
-const HOST = "https://www.youtube-nocookie.com";
-const YT = { PlayerState: { ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, CUED: 5 } };
-YT.Player = class {
-  static count = 0;
-  constructor(elementId, { videoId, playerVars, events }) {
-    this.id = "yt" + ++YT.Player.count;
-    this.events = events; this.info = {}; this.queue = []; this.open = false;
-    const f = this.frame = document.createElement("iframe");
-    f.id = elementId; f.title = "YouTube video player"; f.width = f.height = "100%"; f.style.border = "0";
-    f.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
-    f.referrerPolicy = "strict-origin-when-cross-origin"; // YouTube refuses to play (code 153) if it can't tell the site
-    f.src = HOST + "/embed/" + (videoId || "") + "?" + new URLSearchParams({ ...playerVars, enablejsapi: 1, origin: location.origin, widgetid: this.id });
-    this.onMessage = e => {
-      if (e.origin !== HOST || e.source !== f.contentWindow) return;
-      let m; try { m = JSON.parse(e.data); } catch (_) { return; }
-      if (m.id !== this.id) return;
-      if (!this.open) { // the player is listening now
-        this.open = true; clearInterval(this.poll);
-        for (const name in this.events) this.send({ event: "command", func: "addEventListener", args: [name] });
-        this.queue.forEach(q => this.send(q)); this.queue = [];
-      }
-      if (m.event === "initialDelivery" || m.event === "infoDelivery") Object.assign(this.info, m.info);
-      else if (this.events[m.event]) {
-        if (m.event === "onStateChange") this.info.playerState = m.info;
-        this.events[m.event]({ data: m.info, target: this });
-      }
-    };
-    window.addEventListener("message", this.onMessage);
-    document.getElementById(elementId).replaceWith(f);
-    this.poll = setInterval(() => this.send({ event: "listening" }), 250); // until the player answers
-  }
-  send(m) { if (this.frame.contentWindow) this.frame.contentWindow.postMessage(JSON.stringify({ ...m, id: this.id, channel: "widget" }), HOST); }
-  command(func, ...args) { const m = { event: "command", func, args }; if (this.open) this.send(m); else this.queue.push(m); }
-  destroy() { clearInterval(this.poll); window.removeEventListener("message", this.onMessage); this.frame.remove(); }
-  getPlayerState() { return this.info.playerState ?? -1; }
-  getPlaylist() { return this.info.playlist || null; }
-  getPlaylistIndex() { return this.info.playlistIndex ?? -1; }
-};
-for (const f of ["playVideo", "pauseVideo", "nextVideo", "playVideoAt", "loadVideoById", "loadPlaylist", "cuePlaylist", "setLoop"])
-  YT.Player.prototype[f] = function (...args) { this.command(f, ...args); };
-
 let player, ready = false, tick = null;
 let pending = null; // what was tapped before YouTube finished loading
 let videoProblem = "";
@@ -492,23 +457,31 @@ function loadYouTube() {
   slow = false; clearTimeout(slowTimer); showSlow();
   if (player) { try { player.destroy(); } catch (_) {} player = null; }
   if (!$("player")) { const d = document.createElement("div"); d.id = "player"; $("wrap").appendChild(d); }
-  makePlayer();
+  try { delete window.YT; delete window.YTConfig; } catch (_) {} // or YouTube's script thinks it is still loading
+  const tag = document.createElement("script");
+  tag.src = "https://www.youtube.com/iframe_api";
+  tag.onerror = noAnswer;
+  document.head.appendChild(tag);
   slowTimer = setTimeout(noAnswer, 10000); // if it answers later after all, onReady clears the message
 }
 function noAnswer() {
   if (ready) return;
   slow = true;
-  videoProblem = "Video problem: YouTube's player didn't answer (www.youtube-nocookie.com).";
+  videoProblem = window.YT && window.YT.Player ? "Video problem: YouTube's player loaded but didn't answer (www.youtube.com)."
+    : "Video problem: YouTube's player couldn't be loaded from www.youtube.com.";
   showSlow();
 }
 function showSlow() {
   $("retry").style.display = slow ? "block" : "none";
-  $("msg").textContent = slow ? "📡 Can't reach YouTube.\nGrown-ups: if the internet is on, youtube-nocookie.com may be blocked on this device. Check Screen Time." : pending ? "Loading…" : "";
+  $("msg").textContent = slow ? "📡 Can't reach YouTube.\nGrown-ups: if the internet is on, youtube.com may be blocked on this device. Check Screen Time." : pending ? "Loading…" : "";
   if (listIds.length === 0) refreshLists();
 }
 $("retry").onclick = loadYouTube;
 window.addEventListener("online", () => { if (!ready && slow) loadYouTube(); });
 
+window.onYouTubeIframeAPIReady = () => {
+  if (!player) makePlayer(); // there is one already if a slow first load finishes after a retry
+};
 // A player that starts out empty may ignore the first video it is given on an iPad. So when nothing has been
 // loaded yet, the first video gets a new player that is built with it, right inside the tap.
 let blank = true;
@@ -529,7 +502,9 @@ function makePlayer(first) { // first: { videoId, vars, then } to play at once
         if (src && src.playlist && !started) { blank = false; player.cuePlaylist({ listType: "playlist", list: src.playlist }); } // fills "My videos"
       },
       onStateChange: e => {
-        if (e.data === YT.PlayerState.PLAYING) { startTick(); videoProblem = ""; clearTimeout(startCheck); } else stopTick();
+        if (e.data === YT.PlayerState.PLAYING) { startTick(); videoProblem = ""; clearTimeout(startCheck); played = true; } else stopTick();
+        if (e.data === YT.PlayerState.PAUSED) pauseSoon();
+        if (e.data === YT.PlayerState.PLAYING) closePause(); // started some other way, such as from headphones: never play out of sight
         if (e.data === YT.PlayerState.PLAYING && started && !single) rememberVideo();
         if (e.data === YT.PlayerState.PLAYING || e.data === YT.PlayerState.CUED) refreshLists();
         if (e.data === YT.PlayerState.ENDED && single) setView("search"); // choose the next one
@@ -575,6 +550,7 @@ function videoError(code) {
     153: "YouTube couldn't tell which site is asking" }[code] || "unknown") + ` (code ${code}).`;
 }
 function expectVideo() { // call after asking for a video to play
+  played = false; closePause();
   clearTimeout(startCheck);
   startCheck = setTimeout(() => {
     if (view !== "watch" || document.querySelector(".overlay.show")) return;
@@ -598,6 +574,34 @@ function loadList(index = lastIndex()) {
   return true;
 }
 
+// ---------- pause screen ----------
+// YouTube shows its own "More videos" while a video is paused, and those open YouTube. So a paused video gives way to
+// a screen of ours. It takes the player's place, as the other screens do, because nothing may be in front of the player.
+let played = false; // the video has played since it was last asked to. If it can't start, YouTube's own play button must stay in reach
+let pauseTimer = null;
+const isOpen = id => $(id).classList.contains("show");
+function pauseSoon() { // wait a moment, as moving along the video's timeline pauses it too
+  clearTimeout(pauseTimer);
+  if (!played || view !== "watch") return;
+  const time = () => { try { return player.getCurrentTime(); } catch (_) { return 0; } }, before = time();
+  pauseTimer = setTimeout(() => {
+    let paused = false; try { paused = player.getPlayerState() === YT.PlayerState.PAUSED; } catch (_) {}
+    if (!paused || !played || view !== "watch" || document.querySelector(".overlay.show")) return;
+    if (time() !== before) { pauseSoon(); return; } // still moving along the timeline
+    show("pause", true); refreshLists(); openMenu(false);
+    $("pause").scrollTop = 0;
+  }, 500);
+}
+function closePause() {
+  if (!isOpen("pause")) return;
+  show("pause", false); openMenu(false);
+}
+function goOn() {
+  played = false; closePause(); // the player must be in view before it plays
+  resumeWatching();
+}
+$("goOn").onclick = goOn;
+
 // ---------- screens: watch, list (my videos), search ----------
 let view = "watch";
 function setView(v) {
@@ -605,6 +609,7 @@ function setView(v) {
   view = v; document.documentElement.dataset.view = v; // picks the colour
   $("navSearch").style.display = cfg.search === "off" ? "none" : "";
   if (v !== "watch") { stopTick(); try { player.pauseVideo(); } catch (_) {} }
+  if (v !== "watch") show("pause", false);
   show("start", v === "watch" && !started);
   show("list", v === "list"); show("search", v === "search");
   for (const [id, name] of [["navWatch", "watch"], ["navList", "list"], ["navSearch", "search"]]) $(id).classList.toggle("on", v === name);
@@ -614,8 +619,9 @@ function setView(v) {
 let menuTimer = null;
 function openMenu(on) { // only matters sideways; upright the menu always shows
   clearTimeout(menuTimer);
-  document.documentElement.classList.toggle("playing", view === "watch" && started);
-  document.documentElement.classList.toggle("full", view === "watch" && started && !on);
+  const watching = view === "watch" && started && !isOpen("pause");
+  document.documentElement.classList.toggle("playing", watching);
+  document.documentElement.classList.toggle("full", watching && !on);
   if (on) menuTimer = setTimeout(() => openMenu(false), 3000);
 }
 $("menuBtn").onclick = () => openMenu(true);
@@ -650,7 +656,9 @@ function refreshLists() {
   const found = lastResults.map(({ id, title }) => ({ id, title, img: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`, now: id === single, play: () => playFromSearch(id) }));
   drawCards($("listGrid"), mine);
   drawCards($("results"), found); drawPicks();
-  drawCards($("nextGrid"), single && found.length ? found : mine);
+  const next = single && found.length ? found : mine;
+  drawCards($("nextGrid"), next);
+  if (isOpen("pause")) drawCards($("pauseGrid"), next.filter(it => !it.now)); // Continue is for the current one
   $("lmsg").textContent = mine.length ? "" : !src ? "Grown-ups: tap Parents to add a playlist." : badList ? "Grown-ups: YouTube can't find this playlist. Check the link in Parents, and that the playlist is Public or Unlisted."
     : ready ? "Tap Watch to start your videos." : slow ? "📡 Can't reach YouTube. Tap Watch to try again." : "Loading…";
 }
@@ -704,7 +712,7 @@ function playFromSearch(id) {
 }
 $("navWatch").onclick = () => {
   if (!started && view === "watch") { start(); return; }
-  if (view !== "watch") { setView("watch"); resumeWatching(); } else openMenu(false);
+  if (view !== "watch") { setView("watch"); resumeWatching(); } else if (isOpen("pause")) goOn(); else openMenu(false);
 };
 $("navList").onclick = () => setView("list");
 $("navSearch").onclick = () => { setView("search"); if (cfg.apiKey && !lastResults.length && !$("picks").children.length) $("sq").focus(); };
@@ -1273,7 +1281,7 @@ $("sTap").onclick = () => {
   let last = "tap anywhere", count = 0;
   const draw = () => {
     const v = window.visualViewport || {}, d = document.documentElement, r = $("nav").getBoundingClientRect(), c = getComputedStyle(probe), f = Math.round;
-    info.textContent = ["TAP TEST 26 Dec I   turns " + turns + (sideways.matches ? "   sideways" : ""),
+    info.textContent = ["TAP TEST 26 Dec J   turns " + turns + (sideways.matches ? "   sideways" : ""),
       `returns ${returns} ${before}`,
       `window ${innerWidth}x${innerHeight}  screen ${screen.width}x${screen.height}`,
       `page ${d.clientHeight}/${d.scrollHeight}  scroll ${f(scrollY)}`,
