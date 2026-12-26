@@ -24,7 +24,7 @@
     color-scheme: light dark;
     --ink: #2d2a4a; --yellow: #fbd25a; --coral: #f58a72; --green: #6cc68a;
     --page: #cfe5ee; --surface: #fffaf0; --text: var(--ink); --quiet: #6b6885; --line: #b9b6cc; --track: #e6e0d6; --warn: #a33b00;
-    --t1: #fae3a0; --t2: #f8cbbc; --t3: #bcdcee; --t4: #dacdf2;
+    --t1: #fae3a0; --t2: #f8cbbc; --t3: #bcdcee; --t4: #dacdf2; --onList: #f3b3a2; --onSearch: #a3d8ae;
   }
   /* each screen has its own colour, so children can tell where they are without reading */
   :root[data-view=list] { --page: #f8ddd0; }
@@ -32,12 +32,10 @@
   /* evening: dim, following the device's own light or dark setting */
   @media (prefers-color-scheme: dark) {
     :root { --page: #1d2a36; --surface: #2b2a3c; --text: #f3ead9; --quiet: #aca8c4; --line: #5d5a78; --track: #45435a; --warn: #ffb48f;
-      --yellow: #e3bb50; --coral: #d97863; --green: #5aa876; --t1: #5a4d2a; --t2: #5f3d38; --t3: #2c4c61; --t4: #4b3f66; }
+      --yellow: #e3bb50; --coral: #d97863; --green: #5aa876; --t1: #5a4d2a; --t2: #5f3d38; --t3: #2c4c61; --t4: #4b3f66; --onList: #cf8d7e; --onSearch: #7fb48b; }
     :root[data-view=list] { --page: #33262a; }
     :root[data-view=search] { --page: #1f3029; }
     img { filter: brightness(.85); }
-    #nav #navList.on { background: #cf8d7e; }
-    #nav #navSearch.on { background: #7fb48b; }
   }
   * { box-sizing: border-box; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; height: 100%; width: 100%; background: var(--page); color: var(--text); font-family: ui-rounded, "SF Pro Rounded", -apple-system, "PingFang TC", sans-serif; overflow: hidden; }
@@ -62,8 +60,8 @@
   #nav button { flex: 1 1 0; min-width: 0; max-width: 170px; margin: 0; padding: 0; border: 0; border-radius: 20px; background: none; font-size: 13px; font-weight: 700; }
   #nav span { display: flex; justify-content: center; font-size: 38px; margin-bottom: 1px; }
   #nav button.on { background: var(--yellow); color: var(--ink); }
-  #nav #navList.on { background: #f3b3a2; }
-  #nav #navSearch.on { background: #a3d8ae; }
+  #nav #navList.on { background: var(--onList); }
+  #nav #navSearch.on { background: var(--onSearch); }
   #nav button.on svg { animation: hop .45s; }
   #nav #gear { color: var(--quiet); } /* for grown-ups, so it stays quiet */
   /* quiz timer: a track that fills up towards the quiz apple */
