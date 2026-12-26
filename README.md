@@ -34,7 +34,25 @@ Google's own guide is [Manage API keys](https://docs.cloud.google.com/docs/authe
 
 > **Keep the key private.** Type it only into the app's settings. Never put it in this repository, which anyone can read.
 
-## 2. Add Kids TV to the Home Screen
+## 2. Allow the websites, if the device is restricted
+
+Skip this step if the device can open any website. If Screen Time allows only approved websites, add these two:
+
+| Website | Needed for |
+| --- | --- |
+| `hanpergmail.github.io` | Opening Kids TV. If you host your own copy, use its address instead. |
+| `youtube.com` | Playing videos. You don't need the YouTube app. |
+
+Where to add them depends on the device's version:
+
+- **iOS or iPadOS 27, with Family Sharing:** on your own device, open **Settings**, tap **Family**, then your child's name. Tap **Apps & Websites**, tap the **Add** button and enter the website. Check that it appears under **Allowed**.
+- **iOS or iPadOS 26 and earlier:** on your child's device, open **Settings**, then **Screen Time**, then **Content & Privacy Restrictions**. Tap **App Store, Media, Web & Games**, then **Web Content**. Under **Only Approved Websites**, add the website. Some names differ slightly between versions.
+
+To check, open both websites in Safari on your child's device. If Kids TV then works but something is still missing, also allow `googleapis.com` (search and video titles), `ytimg.com` (video pictures) or `googlevideo.com` (the videos themselves). Most devices shouldn't need these.
+
+Allowing `youtube.com` also lets your child open YouTube in Safari, so don't skip step 5.
+
+## 3. Add Kids TV to the Home Screen
 
 1. On the iPad or iPhone, open https://hanpergmail.github.io/kidstv/ in **Safari**.
 2. Tap **Share**, then **Add to Home Screen**. If you see **Open as Web App**, turn it on.
@@ -42,7 +60,7 @@ Google's own guide is [Manage API keys](https://docs.cloud.google.com/docs/authe
 
 Do this before entering any settings, because the icon and Safari can store settings separately.
 
-## 3. Enter your settings
+## 4. Enter your settings
 
 1. Tap **Parents** and choose a 4-digit passcode. You'll need it each time you open the settings. (A device set up before passcodes were added asks one long multiplication first.)
 2. Fill in the settings:
@@ -59,9 +77,9 @@ Do this before entering any settings, because the icon and Safari can store sett
 
 3. Tap **Save**.
 
-Settings stay on that device only, so repeat steps 2 and 3 on each iPad or iPhone.
+Settings stay on that device only, so repeat steps 2 to 4 on each iPad or iPhone.
 
-## 4. Lock the device to Kids TV
+## 5. Lock the device to Kids TV
 
 YouTube's player contains links that open YouTube itself, and YouTube doesn't allow apps to remove them. Apple's [Guided Access](https://support.apple.com/en-us/ht202612) keeps your child in Kids TV.
 
@@ -86,7 +104,7 @@ To finish, triple-click again and enter the passcode.
 | "Search is resting" | Open Parents. The reason is shown under the API key. |
 | You forgot the passcode | Tap **Parents**, then **Forgot passcode?** Answer 3 long multiplications (a calculator is fine) and choose a new one. Your settings stay. If your old passcode suddenly stops working, someone else may have done this. |
 | My videos is empty | Check the playlist link, and that the playlist is Public or Unlisted. |
-| "Can't reach YouTube" | Check the internet connection, then tap **Try again**. If search works but videos don't, the device is probably blocking youtube.com. Check **Settings > Screen Time**, including any limit on YouTube. Allowing youtube.com also lets it open in Safari, so use Guided Access too. |
+| "Can't reach YouTube" | Check the internet connection, then tap **Try again**. If search works but videos don't, the device is probably blocking youtube.com. Allow it as in step 2, and check Screen Time for any time limit on YouTube. |
 | A video doesn't play | Open Parents. The reason is shown under the playlist link. |
 | An update hasn't appeared | Close Kids TV fully and reopen it. It can take about 10 minutes. |
 
