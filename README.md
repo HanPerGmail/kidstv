@@ -75,7 +75,7 @@ Do this before entering any settings, because the icon and Safari can store sett
 | Search | **On** searches all of YouTube with its strict filter. **Off** leaves only your playlist. |
 | Search pictures | The pictures on the Search screen, such as `🦕 Dinosaurs, 🚂 Trains`. "for kids" is added to each search. |
 | Voice | Reads the quiz aloud in Chinese or English, or stays off. |
-| Quiz type | **Pictures**, for children who don't know numbers yet: find the shadow, same color, odd one out, biggest and smallest, or all four. **Numbers**: adding, taking away, times tables, or a mix. Turn Voice on for the picture quizzes, so your child hears the question. |
+| Quiz type | **Pictures**, for children who don't know numbers yet: find the shadow, same color, odd one out, biggest and smallest, or all four. **Numbers**: adding and taking away up to 10 or up to 20, times tables, or a mix. Turn Voice on for the picture quizzes, so your child hears the question. |
 
 3. Tap **Save**.
 

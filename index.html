@@ -130,7 +130,7 @@
   #stars { position: absolute; top: calc(18px + var(--st)); left: calc(16px + var(--sl)); display: flex; gap: 6px; font-size: 28px; line-height: 1.2; }
   #stars span { opacity: .35; filter: grayscale(1) brightness(.6); }
   #stars .won { opacity: 1; filter: none; animation: hop .45s; }
-  #dots.rows { white-space: pre-line; font-size: min(44px, 6.5vw, calc(30vh / var(--rows))); } /* times tables: 3 × 4 is 3 rows of 4 */
+  #dots.rows { white-space: pre-line; text-align: left; font-size: min(44px, 6.5vw, calc(30vh / var(--rows))); } /* times tables: 3 × 4 is 3 rows of 4 */
   #dots:empty { display: none; }
   /* picture quizzes: a short question for a grown-up to read, one large picture, and light tiles */
   #quiz.pics #q { font-size: min(7vw, 9vh, 40px); letter-spacing: 0; white-space: normal; }
@@ -363,7 +363,7 @@
       <option value="pics">All four picture quizzes</option><option value="shadow">Find the shadow</option><option value="color">Same color</option><option value="odd">Odd one out</option><option value="size">Biggest and smallest</option>
     </optgroup>
     <optgroup label="Numbers">
-      <option value="add">+ only</option><option value="sub">− only</option><option value="both">+ and −</option><option value="all">+, − and × (up to 5 × 5)</option><option value="mul5">× up to 5 × 5</option><option value="mul9">× up to 9 × 9</option>
+      <option value="add">+ up to 10</option><option value="sub">− up to 10</option><option value="both">+ and − up to 10</option><option value="both20">+ and − up to 20</option><option value="all">+ and − up to 20, × up to 5 × 5</option><option value="mul5">× up to 5 × 5</option><option value="mul9">× up to 9 × 9</option>
     </optgroup>
   </select>
   <div id="opsNote" class="hint"></div>
@@ -688,7 +688,7 @@ let testing = null; // during "Test quiz": the saved settings to put back afterw
 const rnd = n => Math.floor(Math.random() * n);
 const pick = list => list[rnd(list.length)];
 const shuffle = list => { for (let i = list.length - 1; i > 0; i--) { const j = rnd(i + 1); [list[i], list[j]] = [list[j], list[i]]; } return list; };
-const MIXES = { both: ["add", "sub"], all: ["add", "sub", "mul5"], pics: ["shadow", "color", "odd", "size"] };
+const MIXES = { both: ["add", "sub"], both20: ["add20", "sub20"], all: ["add20", "sub20", "mul5"], pics: ["shadow", "color", "odd", "size"] };
 let lastKind = "";
 // a question: title (on screen), ask (spoken), hint (shown under the title), choices ({ v, html }), ans, yes (spoken when right)
 function makeQuestion() {
@@ -710,11 +710,20 @@ function makeSum(kind) {
     // near misses: one row or one column too many or too few, or one off
     for (const c of shuffle([ans + a, ans - a, ans + b, ans - b, ans + 1, ans - 1])) if (choices.size < 3) choices.add(c);
   } else {
-    if (kind === "add") { a = rnd(10); b = rnd(10 - a + 1); ans = a + b; op = "+"; word = inWords("plus", "加"); } // answers 0..10
-    else { a = rnd(10) + 1; b = rnd(a + 1); ans = a - b; op = "−"; word = inWords("minus", "減"); }                // never negative
-    hint = kind === "add" ? "🍎".repeat(a) + "  ＋  " + "🍎".repeat(b) : "🍎".repeat(a - b) + "❌".repeat(b);
+    // two parts and their total, with no zeros, as adding or taking away 0 needs no thinking
+    const hard = kind.endsWith("20"), adding = kind.startsWith("add");
+    let x, y;
+    do { x = rnd(18) + 1; y = rnd(18) + 1; } while (hard ? x < 2 || y < 2 || x + y < 11 || x + y > 20 : x + y > 10);
+    const total = x + y;
+    if (adding) { a = x; b = y; ans = total; op = "+"; word = inWords("plus", "加"); }
+    else { a = total; b = y; ans = x; op = "−"; word = inWords("minus", "減"); }
+    if (hard) { // rows of ten, so a child can see how the first number fills up to ten
+      rows = 2;
+      const all = adding ? [...Array(x).fill("🍎"), ...Array(y).fill("🍌")] : [...Array(x).fill("🍎"), ...Array(y).fill("❌")];
+      hint = all.slice(0, 10).join("") + "\n" + all.slice(10).join("");
+    } else hint = adding ? "🍎".repeat(x) + "  ＋  " + "🍎".repeat(y) : "🍎".repeat(x) + "❌".repeat(y);
     choices.add(ans);
-    while (choices.size < 3) { const c = ans + rnd(5) - 2; if (c >= 0 && c <= 10) choices.add(c); }
+    while (choices.size < 3) { const c = ans + rnd(5) - 2; if (c >= 1 && c <= (hard ? 20 : 10)) choices.add(c); }
   }
   return { title: `${a} ${op} ${b} = ?`, hint, rows, ans, choices: shuffle([...choices].map(v => ({ v, html: v }))),
     ask: inWords(`What is ${a} ${word} ${b}?`, `${zhNum(a)} ${word} ${zhNum(b)}，等於多少？`),
