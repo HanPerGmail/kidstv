@@ -1,11 +1,12 @@
 # Kids TV
 
-A simple YouTube player for young children, for iPad and iPhone. Your child watches a playlist you choose, and a short maths quiz appears every few minutes of watching.
+A simple YouTube player for young children, for iPad and iPhone. Your child watches a playlist you choose, and a short quiz appears every few minutes of watching.
 
 **Open it here:** https://hanpergmail.github.io/kidstv/
 
 - Big buttons for Watch, My videos and Search
 - Picture searches, such as dinosaurs or trains, for children who can't type yet
+- Quizzes for different ages: picture quizzes for children who don't know numbers yet, then adding, taking away and times tables
 - Search can be turned off, so only your playlist is available
 - Settings are behind a times-table question
 - Works upright and sideways
@@ -54,7 +55,7 @@ Do this before entering any settings, because the icon and Safari can store sett
 | Search | **On** searches all of YouTube with its strict filter. **Off** leaves only your playlist. |
 | Search pictures | The pictures on the Search screen, such as `🦕 Dinosaurs, 🚂 Trains`. "for kids" is added to each search. |
 | Voice | Reads the quiz aloud in Chinese or English, or stays off. |
-| Quiz type | Adding, taking away, or both. |
+| Quiz type | **Pictures**, for children who don't know numbers yet: find the shadow, same color, odd one out, biggest and smallest, or all four. **Numbers**: adding, taking away, times tables, or a mix. Turn Voice on for the picture quizzes, so your child hears the question. |
 
 3. Tap **Save**.
 
