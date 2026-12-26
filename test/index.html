@@ -1,0 +1,1300 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="TV Test">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<link rel="icon" type="image/png" href="../apple-touch-icon.png">
+<title>Kids TV Test</title>
+<style>
+  /* Layout: a nav bar with the screens beside it. The bar sits at the bottom, or on the left
+     when a phone is sideways, so it never covers the video.
+     Everything is absolute, not fixed: after the screen turns, iOS can draw fixed parts in one place
+     and take their taps in another. The page itself never scrolls, so the two look the same. */
+  :root {
+    --st: env(safe-area-inset-top, 0px); --sr: env(safe-area-inset-right, 0px);
+    --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px);
+    --navB: calc(92px + var(--sb)); --navL: 0px;
+    --videoH: min(56.25vw, 60vh);
+    /* soft and warm, with no pure white, so it is easy on the eyes */
+    color-scheme: light dark;
+    --ink: #2d2a4a; --yellow: #fbd25a; --coral: #f58a72; --green: #6cc68a;
+    --page: #cfe5ee; --surface: #fffaf0; --text: var(--ink); --quiet: #6b6885; --line: #b9b6cc; --track: #e6e0d6; --warn: #a33b00;
+    --t1: #fae3a0; --t2: #f8cbbc; --t3: #bcdcee; --t4: #dacdf2; --onList: #f3b3a2; --onSearch: #a3d8ae;
+  }
+  /* each screen has its own colour, so children can tell where they are without reading */
+  :root[data-view=list] { --page: #f8ddd0; }
+  :root[data-view=search] { --page: #d5ead2; }
+  /* evening: dim, following the device's own light or dark setting */
+  @media (prefers-color-scheme: dark) {
+    :root { --page: #1d2a36; --surface: #2b2a3c; --text: #f3ead9; --quiet: #aca8c4; --line: #5d5a78; --track: #45435a; --warn: #ffb48f;
+      --yellow: #e3bb50; --coral: #d97863; --green: #5aa876; --t1: #5a4d2a; --t2: #5f3d38; --t3: #2c4c61; --t4: #4b3f66; --onList: #cf8d7e; --onSearch: #7fb48b; }
+    :root[data-view=list] { --page: #33262a; }
+    :root[data-view=search] { --page: #1f3029; }
+    img { filter: brightness(.85); }
+  }
+  * { box-sizing: border-box; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; width: 100%; background: var(--page); color: var(--text); font-family: ui-rounded, "SF Pro Rounded", -apple-system, "PingFang TC", sans-serif; overflow: hidden; }
+  button { font-family: inherit; touch-action: none; color: var(--text); transition: transform .1s, opacity .1s; }
+  .card, .pick { touch-action: manipulation; }
+  button.press { transform: scale(.93); opacity: .7; }
+  input, select { -webkit-user-select: text; user-select: text; font-family: inherit; color: var(--text); }
+  ::placeholder { color: var(--quiet); opacity: 1; }
+  svg { display: block; width: 1em; height: 1em; }
+  .big { --blink: blink 4s infinite; } /* only the large TV blinks */
+  .eyes { animation: var(--blink, none); transform-origin: 32px 34px; }
+  @keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+  @keyframes hop { 0%, 100% { transform: none; } 40% { transform: translateY(-14%) rotate(-5deg); } 70% { transform: translateY(-5%) rotate(5deg); } }
+
+  /* watch screen */
+  #wrap { position: absolute; top: var(--st); left: var(--navL); right: var(--sr); bottom: var(--navB); }
+  #player { width: 100%; height: 100%; display: block; border: 0; }
+  #next { display: none; }
+
+  /* navigation */
+  #nav { position: absolute; left: 0; right: 0; bottom: 0; height: var(--navB); z-index: 20; display: flex; justify-content: center; gap: 6px; padding: 24px calc(10px + var(--sr)) calc(4px + var(--sb)) calc(10px + var(--sl)); background: var(--surface); border-radius: 24px 24px 0 0; }
+  #nav button { flex: 1 1 0; min-width: 0; max-width: 170px; margin: 0; padding: 0; border: 0; border-radius: 20px; background: none; font-size: 13px; font-weight: 700; }
+  #nav span { display: flex; justify-content: center; font-size: 38px; margin-bottom: 1px; }
+  #nav button.on { background: var(--yellow); color: var(--ink); }
+  #nav #navList.on { background: var(--onList); }
+  #nav #navSearch.on { background: var(--onSearch); }
+  #nav button.on svg { animation: hop .45s; }
+  #nav #gear { color: var(--quiet); } /* for grown-ups, so it stays quiet */
+  /* quiz timer: a track that fills up towards the quiz apple */
+  #bar { position: absolute; left: calc(20px + var(--sl)); right: calc(20px + var(--sr)); top: 10px; height: 6px; border-radius: 3px; background: var(--track); }
+  #bar::before { content: ""; position: absolute; left: 0; top: 0; height: 100%; width: var(--p, 0%); border-radius: 3px; background: var(--green); transition: width 1s linear, height 1s linear; }
+  #bar svg { position: absolute; right: -6px; top: -8px; font-size: 20px; }
+  #nav.soon #bar::before { background: #ff7043; }
+  #nav.soon #navWatch span { animation: count 1s infinite; }
+
+  /* watching sideways: the video takes the screen. This button brings the menu back, and its ring is the quiz timer.
+     It has its own strip, because YouTube allows nothing in front of its player. */
+  #menuBtn { display: none; position: absolute; z-index: 20; width: 48px; height: 48px; padding: 4px; border: 0; border-radius: 50%; background: conic-gradient(var(--green) var(--p, 0%), #444 0); }
+  #menuBtn span { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: 50%; background: var(--ink); color: #fff; font-size: 20px; font-weight: 700; }
+  #menuBtn.soon { background: conic-gradient(#ff7043 var(--p, 0%), #444 0); }
+  #menuBtn.soon span { background: var(--yellow); color: var(--ink); animation: count 1s infinite; }
+
+  /* screens */
+  .overlay { position: absolute; inset: 0; z-index: 25; display: none; flex-direction: column; align-items: center; overflow-y: auto; -webkit-overflow-scrolling: touch; background: var(--page); text-align: center;
+    padding: calc(16px + var(--st)) calc(16px + var(--sr)) calc(16px + var(--sb)) calc(16px + var(--sl)); }
+  .overlay.show { display: flex; }
+  .overlay > * { flex-shrink: 0; }
+  .mid::before, .mid::after { content: ""; margin: auto; } /* centres, and still scrolls when too tall */
+  .pane { z-index: 10; left: var(--navL); bottom: var(--navB); padding-left: 16px; padding-bottom: 16px; }
+
+  #msg { white-space: pre-line; }
+  #start .tv { font-size: min(230px, 38vh, 56vw); }
+  #startBtn { display: flex; margin-top: 12px; font-size: min(56px, 13vh); padding: .3em 1.1em; border-radius: 1em; border: 0; background: var(--coral); box-shadow: 0 6px 0 #c4604a; }
+  #startBtn.press, #answers button.press { transform: translateY(5px); box-shadow: none; opacity: 1; }
+  .note { font-size: 20px; font-weight: 600; max-width: 640px; }
+  .note:not(:empty) { margin: 16px 0; }
+
+  /* video cards */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 42%), 1fr)); gap: 14px; width: 100%; max-width: 1100px; }
+  .card { display: flex; flex-direction: column; padding: 5px; border: 0; background: var(--surface); border-radius: 22px; overflow: hidden; text-align: left; }
+  .card.now { background: var(--yellow); color: var(--ink); }
+  .card img { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; background: #0001; border-radius: 17px; }
+  .card div { font-size: 15px; font-weight: 600; line-height: 1.3; margin: 7px 8px 6px; height: 2.6em; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+
+  #sbar { display: flex; gap: 10px; width: 100%; max-width: 900px; margin-bottom: 16px; }
+  #sq { flex: 1; min-width: 0; height: 56px; font-size: 22px; padding: 0 22px; border-radius: 28px; border: 0; background: var(--surface); }
+  #sGo { display: flex; align-items: center; justify-content: center; width: 72px; font-size: 34px; padding: 0; border-radius: 28px; border: 0; background: var(--yellow); color: var(--ink); }
+
+  /* picture shortcuts: big tiles at first, one sliding row once there are results */
+  #picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; width: 100%; max-width: 900px; }
+  .pick { border: 0; border-radius: 26px; padding: 14px 8px; background: var(--t1); font-size: 17px; font-weight: 700; }
+  .pick:nth-child(4n+2) { background: var(--t2); }
+  .pick:nth-child(4n+3) { background: var(--t3); }
+  .pick:nth-child(4n) { background: var(--t4); }
+  .pick span { display: block; font-size: 56px; line-height: 1.25; }
+  #picks.row1 { display: flex; overflow-x: auto; margin-bottom: 14px; }
+  #picks.row1 .pick { flex: none; padding: 6px 16px; border-radius: 20px; font-size: 14px; }
+  #picks.row1 .pick span { font-size: 28px; }
+  #picks:empty { display: none; }
+
+  /* quiz */
+  #quiz { background: var(--t4); }
+  #quizGear { position: absolute; top: calc(10px + var(--st)); right: calc(10px + var(--sr)); width: 52px; height: 52px; padding: 10px; font-size: 32px; border: 0; border-radius: 26px; background: none; color: var(--quiet); }
+  #q { font-size: min(12vw, 22vh, 120px); font-weight: 800; letter-spacing: .04em; white-space: nowrap; line-height: 1.2; }
+  #dots { max-width: 100%; font-size: min(44px, 6.5vw, 9vh); margin: 8px 0 20px; line-height: 1.25; }
+  #answers { display: flex; gap: min(28px, 4vw); justify-content: center; }
+  #answers button { width: min(24vw, 30vh, 150px); height: min(24vw, 30vh, 150px); font-size: min(14vw, 18vh, 90px); padding: 0; font-weight: 800; border-radius: 28%; border: 0; color: #fff; box-shadow: 0 6px 0 var(--edge); }
+  #answers button:nth-child(1) { background: #1e88e5; --edge: #1565b0; }
+  #answers button:nth-child(2) { background: #8e24aa; --edge: #641579; }
+  #answers button:nth-child(3) { background: #d84a00; --edge: #9c3500; }
+  #answers button:disabled { opacity: .2; transform: scale(.8); }
+  #stars { position: absolute; top: calc(18px + var(--st)); left: calc(16px + var(--sl)); display: flex; gap: .15em; font-size: min(28px, calc((100vw - 90px) / var(--n, 3) / 1.4)); line-height: 1.2; } /* up to 10 stars fit beside the gear */
+  #stars span { opacity: .35; filter: grayscale(1) brightness(.6); }
+  #stars .won { opacity: 1; filter: none; animation: hop .45s; }
+  #dots.rows { white-space: pre-line; text-align: left; font-size: min(44px, 6.5vw, calc(30vh / var(--rows))); } /* times tables: 3 × 4 is 3 rows of 4 */
+  #dots:empty { display: none; }
+  /* picture quizzes: a short question for a grown-up to read, one large picture, and light tiles */
+  #quiz.pics #q { font-size: min(7vw, 9vh, 40px); letter-spacing: 0; white-space: normal; }
+  #quiz.pics #dots { font-size: min(34vw, 26vh, 200px); line-height: 1.15; margin: 4px 0 20px; }
+  #quiz.pics #dots:empty + #answers { margin-top: 24px; }
+  #quiz.pics #answers button { background: #fffaf0; --edge: #b7a5d6; font-size: min(16vw, 20vh, 100px); line-height: 1; }
+  #quiz.pics #answers.four { flex-wrap: wrap; max-width: calc(2 * min(34vw, 26vh, 190px) + 28px); gap: 24px 20px; }
+  #quiz.pics #answers.four button { width: min(34vw, 26vh, 190px); height: min(34vw, 26vh, 190px); font-size: min(23vw, 17vh, 125px); }
+  .shadow { display: inline-block; filter: brightness(0); opacity: .8; }
+  .blob { width: 1em; height: 1em; border-radius: 47% 53% 58% 42% / 52% 44% 56% 48%; }
+  @media (prefers-color-scheme: dark) { #stars span { filter: grayscale(1); } #stars .won { filter: none; } #quiz.pics #answers button { background: #d8d0c4; --edge: #8576a3; } }
+  #dots.count { animation: count .5s 3; }
+  @keyframes count { 50% { transform: scale(1.18); } }
+  #again { min-height: 48px; margin-top: 22px; font-size: 28px; padding: 8px 32px; border-radius: 28px; border: 0; background: var(--surface); }
+  .shake { animation: shake .4s; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-18px)} 75%{transform:translateX(18px)} }
+  #yay { font-size: min(240px, 50vh, 56vw); display: none; animation: hop .7s infinite; }
+
+  /* grown-ups */
+  #gate, #settings { background: var(--surface); z-index: 30; }
+  h2 { margin: 8px 0 12px; }
+  /* upright: the keys, then Cancel below them, away from the digits */
+  #gateSide { display: contents; }
+  #pad { order: 1; }
+  #gate .row { order: 2; margin-top: 14px; }
+  #gate.mid::after { order: 3; }
+  #gateMsg { max-width: 420px; min-height: 2.6em; font-size: 17px; line-height: 1.3; color: var(--quiet); }
+  #gateQ { font-size: 40px; font-weight: 700; white-space: nowrap; }
+  #gateQ:empty { display: none; }
+  #boxes { display: flex; justify-content: center; gap: 10px; margin: 12px 0 18px; }
+  #boxes i { width: 46px; height: 54px; line-height: 50px; font-style: normal; font-size: 30px; font-weight: 700; border-radius: 14px; border: 2px solid var(--line); }
+  #pad { --key: min(76px, 9vh); display: grid; grid-template-columns: repeat(3, calc(var(--key) * 1.25)); gap: 10px; }
+  #pad button { height: var(--key); padding: 0; font-size: 30px; font-weight: 700; border: 0; border-radius: 22px; background: var(--track); }
+  #pad.off { opacity: .35; }
+  #gateForgot { background: none; color: var(--quiet); }
+  .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 20px; }
+  .row button { min-height: 50px; font-size: 19px; padding: 8px 22px; border-radius: 25px; border: 0; background: var(--track); font-weight: 600; }
+  .row button.go { background: #2e7d32; color: #fff; }
+  #settings label { display: block; font-size: 17px; margin: 12px 0 5px; text-align: left; width: 100%; max-width: 600px; }
+  #settings input, #settings select { width: 100%; max-width: 600px; height: 48px; font-size: 18px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); }
+  #settings { padding-bottom: 0; }
+  #settings .row { position: sticky; bottom: 0; width: 100%; padding: 12px 0 calc(12px + var(--sb)); background: var(--surface); }
+
+  .hint { width: 100%; max-width: 600px; margin: 6px 0 0; text-align: left; font-size: 15px; font-weight: 600; color: var(--warn); }
+  .hint:empty { display: none; }
+  #settings .row .hint { max-width: none; margin: 0; text-align: center; }
+  #sPass { width: 100%; max-width: 600px; min-height: 48px; font-size: 18px; font-weight: 600; border: 1px solid var(--line); border-radius: 12px; background: var(--track); }
+  #sTap { margin-top: 16px; min-height: 44px; border: 0; background: none; color: var(--quiet); font-size: 15px; text-decoration: underline; }
+  #tapInfo { position: absolute; z-index: 90; left: 50%; top: 42%; transform: translate(-50%, -50%); width: max-content; max-width: 92vw; padding: 10px 12px; border-radius: 10px; background: #000d; color: #fff; font: 13px/1.45 ui-monospace, Menlo, monospace; white-space: pre-wrap; pointer-events: none; }
+  #tapDot { position: absolute; z-index: 91; width: 36px; height: 36px; margin: -18px 0 0 -18px; border: 4px solid #f0f; border-radius: 50%; pointer-events: none; }
+  #retry { font-size: 24px; padding: 14px 32px; border: 0; border-radius: 28px; background: var(--surface); font-weight: 700; display: none; }
+
+  /* upright: video on top, more videos underneath */
+  @media (orientation: portrait) {
+    #wrap { bottom: auto; height: var(--videoH); }
+    #next { position: absolute; display: block; top: calc(var(--st) + var(--videoH)); left: 0; right: 0; bottom: var(--navB); overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px; }
+    #next .grid { margin: 0 auto; }
+  }
+  /* phone sideways: nav on the left, video uses the full height */
+  @media (orientation: landscape) and (max-height: 500px) {
+    :root { --navB: 0px; --navL: calc(88px + var(--sl)); }
+    #nav { right: auto; top: 0; width: var(--navL); height: auto; flex-direction: column; gap: 0; padding: 6px 20px calc(6px + var(--sb)) calc(4px + var(--sl)); border-radius: 0 24px 24px 0; }
+    #nav button { max-height: 84px; font-size: 12px; margin: 1px 0; }
+    #nav span { font-size: 32px; }
+    #bar { left: auto; right: 8px; top: 20px; bottom: 26px; width: 6px; height: auto; }
+    #bar::before { width: 100%; height: var(--p, 0%); }
+    #bar svg { right: -5px; top: auto; bottom: -12px; font-size: 16px; }
+    .pane { padding-bottom: calc(16px + var(--sb)); }
+    /* the passcode beside its keys, so everything fits */
+    #gate { flex-direction: row; justify-content: center; gap: min(32px, 3vw); padding-top: 10px; padding-bottom: 10px; }
+    #gate.mid::before, #gate.mid::after { content: none; }
+    #gateSide { display: block; width: min(290px, 44vw); }
+    #gate h2 { margin: 0 0 4px; font-size: 20px; }
+    #gateMsg { font-size: 15px; }
+    #gateQ { font-size: 32px; }
+    #boxes { margin: 8px 0 0; }
+    #boxes i { height: 46px; line-height: 42px; }
+    #gate .row { margin-top: 12px; }
+    #pad { --key: min(66px, 19vh); }
+    #quiz { padding-top: 8px; padding-bottom: calc(8px + var(--sb)); }
+    #dots { margin: 4px 0 10px; }
+    #dots.rows { font-size: min(44px, 6.5vw, calc(22vh / var(--rows))); }
+    #stars { flex-direction: column; font-size: min(28px, calc((100vh - 30px) / var(--n, 3) / 1.4)); } /* down the side, clear of the question */
+    #quiz.pics #dots { margin: 2px 0 10px; }
+    #quiz.pics #answers.four { flex-wrap: nowrap; max-width: none; }
+    #quiz.pics #answers.four button { width: min(19vw, 38vh); height: min(19vw, 38vh); font-size: min(13vw, 26vh); }
+    #again { margin-top: 10px; font-size: 22px; }
+  }
+  /* tablet: buttons about 2 cm tall, which suits small fingers */
+  @media (min-width: 700px) and (min-height: 600px) {
+    :root { --navB: calc(126px + var(--sb)); }
+    #nav button { font-size: 18px; max-width: 200px; }
+    #nav span { font-size: 58px; }
+    #menuBtn { width: 60px; height: 60px; }
+    #menuBtn span { font-size: 24px; }
+  }
+  /* tablet: a strip under the video */
+  @media (orientation: landscape) {
+    :root.playing { --page: #111; } /* dark around the video, as in a cinema */
+    :root.full { --navB: calc(68px + var(--sb)); }
+    .full #nav { display: none; }
+    .full #menuBtn { display: block; left: calc(16px + var(--sl)); bottom: calc(4px + var(--sb)); }
+  }
+  /* phone: a strip on the left for the menu button, at least 44px; equal space on both sides when there is room */
+  @media (orientation: landscape) and (max-height: 500px) {
+    :root { --spare: calc(100vw - 100vh * 16 / 9); }
+    @supports (height: 100dvh) { :root { --spare: calc(100vw - 100dvh * 16 / 9); } }
+    :root.full { --navB: 0px; --navL: max(44px, var(--spare) / 2); }
+    .full #wrap { top: 0; right: max(0px, var(--spare) - var(--navL)); }
+    .full #menuBtn { width: 44px; height: 44px; left: calc((var(--navL) - 44px) / 2); bottom: 24px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .eyes, #yay, #nav button.on svg { animation: none; } }
+</style>
+</head>
+<body>
+<!-- pictures, used with <use>. The TV with a face is the app's character. -->
+<svg style="display:none">
+  <g id="tvBody" stroke="#2d2a4a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M23 6l9 11 9-11M19 55v4M45 55v4" fill="none" stroke="currentColor"/>
+    <rect x="5" y="17" width="54" height="38" rx="13" fill="#fbd25a"/>
+    <rect x="13" y="24" width="38" height="24" rx="8" fill="#fffaf0"/>
+  </g>
+  <symbol id="i-tv" viewBox="0 0 64 64">
+    <use href="#tvBody"/>
+    <g class="eyes" fill="#2d2a4a"><circle cx="24.5" cy="33.5" r="2.8"/><circle cx="39.5" cy="33.5" r="2.8"/></g>
+    <circle cx="19.5" cy="39.5" r="2.4" fill="#ffb5a3"/><circle cx="44.5" cy="39.5" r="2.4" fill="#ffb5a3"/>
+    <path d="M27.5 38.5q4.5 5 9 0" fill="none" stroke="#2d2a4a" stroke-width="2.8" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-happy" viewBox="0 0 64 64">
+    <use href="#tvBody"/>
+    <path d="M21 34q3.5-4.5 7 0M36 34q3.5-4.5 7 0" fill="none" stroke="#2d2a4a" stroke-width="2.8" stroke-linecap="round"/>
+    <circle cx="19.5" cy="39.5" r="2.4" fill="#ffb5a3"/><circle cx="44.5" cy="39.5" r="2.4" fill="#ffb5a3"/>
+    <path d="M27 37.5h10q-.5 7-5 7t-5-7z" fill="#f58a72" stroke="#2d2a4a" stroke-width="2.2" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-heart" viewBox="0 0 64 64">
+    <path d="M32 56C12 43 5 31 9 20c4-11 18-11 23 0 5-11 19-11 23 0 4 11-3 23-23 36z" fill="#f58a72" stroke="#2d2a4a" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M27 24.5v15l12.5-7.5z" fill="#fff" stroke="#fff" stroke-width="4" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-find" viewBox="0 0 64 64">
+    <path d="M42 42l13 13" stroke="currentColor" stroke-width="9" stroke-linecap="round"/>
+    <circle cx="27" cy="27" r="19" fill="#a9dcff" stroke="#2d2a4a" stroke-width="3.5"/>
+    <path d="M16.5 26q1-8 9-10" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-gear" viewBox="0 0 64 64">
+    <g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"><circle cx="32" cy="32" r="15"/><path d="M32 17v-7M32 54v-7M17 32h-7M54 32h-7M21.4 21.4l-5-5M47.6 47.6l-5-5M21.4 42.6l-5 5M47.6 16.4l-5 5"/></g>
+  </symbol>
+  <symbol id="i-apple" viewBox="0 0 64 64">
+    <path d="M32 21c-9-7-23-2-23 13 0 13 9 23 16 23 3 0 4-1.5 7-1.5s4 1.5 7 1.5c7 0 16-10 16-23 0-15-14-20-23-13z" fill="#f4503c" stroke="#2d2a4a" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M32 21q-1-8 3-13" fill="none" stroke="#2d2a4a" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M36 15q4-9 14-8-2 9-14 8z" fill="#5fcf80" stroke="#2d2a4a" stroke-width="2.5" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-play" viewBox="0 0 64 64"><path d="M20 13v38l32-19z" fill="#fff" stroke="#fff" stroke-width="10" stroke-linejoin="round"/></symbol>
+</svg>
+<div id="wrap"><div id="player"></div></div>
+<div id="next"><div id="nextGrid" class="grid"></div></div>
+
+<div id="nav">
+  <button id="navWatch"><span><svg aria-hidden="true"><use href="#i-tv"/></svg></span>Watch</button>
+  <button id="navList"><span><svg aria-hidden="true"><use href="#i-heart"/></svg></span>My videos</button>
+  <button id="navSearch"><span><svg aria-hidden="true"><use href="#i-find"/></svg></span>Search</button>
+  <button id="gear" aria-label="Parent settings"><span><svg aria-hidden="true"><use href="#i-gear"/></svg></span>Parents</button>
+  <div id="bar"><svg aria-hidden="true"><use href="#i-apple"/></svg></div>
+</div>
+
+<button id="menuBtn" aria-label="Menu"><span>☰</span></button>
+
+<div id="start" class="overlay pane mid">
+  <div class="tv big"><svg aria-hidden="true"><use href="#i-tv"/></svg></div>
+  <button id="startBtn" aria-label="Play"><svg aria-hidden="true"><use href="#i-play"/></svg></button>
+  <div id="msg" class="note"></div>
+  <button id="retry">🔄 Try again</button>
+</div>
+
+<div id="list" class="overlay pane">
+  <div id="lmsg" class="note"></div>
+  <div id="listGrid" class="grid"></div>
+</div>
+
+<div id="search" class="overlay pane">
+  <div id="sbar"><input id="sq" placeholder="Search" enterkeyhint="search" autocomplete="off"><button id="sGo" aria-label="Search"><svg aria-hidden="true"><use href="#i-find"/></svg></button></div>
+  <div id="smsg" class="note"></div>
+  <div id="picks"></div>
+  <div id="results" class="grid"></div>
+  <div id="more" class="note"></div>
+</div>
+
+<div id="quiz" class="overlay mid">
+  <div id="stars" aria-hidden="true"></div>
+  <div id="q"></div>
+  <div id="dots"></div>
+  <div id="answers"></div>
+  <div id="yay"><svg aria-hidden="true"><use href="#i-happy"/></svg></div>
+  <button id="again">🔊</button>
+  <button id="quizGear" aria-label="Parent settings"><svg aria-hidden="true"><use href="#i-gear"/></svg></button>
+</div>
+
+<div id="gate" class="overlay mid">
+  <div id="gateSide">
+    <h2 id="gateH"></h2>
+    <div id="gateMsg"></div>
+    <div id="gateQ"></div>
+    <div id="boxes"><i></i><i></i><i></i><i></i></div>
+    <div class="row">
+      <button id="gateForgot">Forgot passcode?</button>
+      <button id="gateCancel">Cancel</button>
+    </div>
+  </div>
+  <div id="pad"></div>
+</div>
+
+<div id="settings" class="overlay mid">
+  <h2>Parent settings (test version)</h2>
+  <label>YouTube playlist link or ID (or video links, one per line)</label>
+  <input id="sList" placeholder="https://www.youtube.com/playlist?list=...">
+  <div id="listNote" class="hint"></div>
+  <label>Minutes of watching between quizzes</label>
+  <input id="sMin" type="number" min="1" max="60">
+  <label>YouTube API key (for search; stays on this device only)</label>
+  <input id="sKey" placeholder="AIza...">
+  <div id="keyNote" class="hint"></div>
+  <label>Search</label>
+  <select id="sSearch"><option value="on">On (all of YouTube, strict filter)</option><option value="off">Off (my videos only)</option></select>
+  <label>Search pictures (a picture and a word, with commas between; "for kids" is added to every search, typed ones too)</label>
+  <input id="sPicks">
+  <label>Voice</label>
+  <select id="sLang"><option value="off">Off (written only)</option><option value="zh-TW">中文</option><option value="en-US">English</option></select>
+  <label>Quiz type</label>
+  <select id="sOps">
+    <optgroup label="Pictures, for children who don't know numbers yet">
+      <option value="pics">All four picture quizzes</option><option value="shadow">Find the shadow</option><option value="color">Same color</option><option value="odd">Odd one out</option><option value="size">Biggest and smallest</option>
+    </optgroup>
+    <optgroup label="Numbers">
+      <option value="add">+ up to 10</option><option value="sub">− up to 10</option><option value="both">+ and − up to 10</option><option value="both20">+ and − up to 20</option><option value="all">+ and − up to 20, × up to 5 × 5</option><option value="mul5">× up to 5 × 5</option><option value="mul9">× up to 9 × 9</option>
+    </optgroup>
+  </select>
+  <div id="opsNote" class="hint"></div>
+  <label>After a wrong answer</label>
+  <select id="sExtra"><option value="off">Keep the quiz at 3 questions</option><option value="on">Add an extra question (up to 10 in all)</option></select>
+  <label>Passcode for these settings</label>
+  <button id="sPass">Change passcode</button>
+  <button id="sTap">Tap test (for finding button problems)</button>
+  <div class="row">
+    <div id="sNote" class="hint"></div>
+    <button id="sSave" class="go">Save</button>
+    <button id="sQuiz">Test quiz</button>
+    <button id="sReset">Reset timer</button>
+    <button id="sClose">Close</button>
+  </div>
+</div>
+
+<script>
+// ---------- TEST VERSION: plays from www.youtube-nocookie.com, so that youtube.com can stay blocked ----------
+// It keeps its own copy of the settings under other names and never writes the live version's.
+const TEST = "test_";
+const store = {
+  getItem: k => localStorage.getItem(TEST + k),
+  setItem: (k, v) => localStorage.setItem(TEST + k, v),
+  removeItem: k => localStorage.removeItem(TEST + k),
+};
+if (!store.getItem("copied")) { // once: start from the live version's settings where this page can see them
+  for (const k of ["ntv_cfg", "ntv_pass", "ntv_numbers", "ntv_phonics"]) {
+    const v = localStorage.getItem(k);
+    if (v !== null && store.getItem(k) === null) store.setItem(k, v);
+  }
+  store.setItem("copied", 1);
+}
+
+// ---------- settings (stored on this device) ----------
+const DEF = { list: "", apiKey: "", minutes: 10, lang: "off", ops: "both", extra: "off", search: "on",
+  picks: "🦕 Dinosaurs, 🚂 Trains, 🔢 Numbers, 🔤 ABC phonics, 🐶 Puppies, 🚒 Fire trucks, 🎵 Songs, 🎨 Drawing" };
+let cfg = Object.assign({}, DEF, JSON.parse(store.getItem("ntv_cfg") || "{}"));
+const save = () => store.setItem("ntv_cfg", JSON.stringify(cfg));
+if (!store.getItem("ntv_numbers")) { // once: give devices with saved settings the Numbers picture too
+  if (cfg.picks === "🦕 Dinosaurs, 🚂 Trains, 🐶 Puppies, 🚒 Fire trucks, 🎵 Songs, 🎨 Drawing") cfg.picks = DEF.picks;
+  else if (cfg.picks && !/numbers|🔢/i.test(cfg.picks)) cfg.picks += ", 🔢 Numbers"; // keep the parent's own pictures
+  if (store.getItem("ntv_cfg")) save();
+  store.setItem("ntv_numbers", 1);
+}
+if (!store.getItem("ntv_phonics")) { // once: the same for ABC phonics, next to Numbers where there is one
+  if (cfg.picks && !/phonics|\babc\b|🔤/i.test(cfg.picks))
+    cfg.picks = cfg.picks.includes("🔢 Numbers") ? cfg.picks.replace("🔢 Numbers", "🔢 Numbers, 🔤 ABC phonics") : cfg.picks + ", 🔤 ABC phonics";
+  if (store.getItem("ntv_cfg")) save();
+  store.setItem("ntv_phonics", 1);
+}
+let watched = Number(store.getItem("ntv_watched") || 0); // seconds since last quiz
+
+const $ = id => document.getElementById(id);
+function show(id, on) {
+  $(id).classList.toggle("show", on);
+  // YouTube allows nothing in front of its player, so hide it whenever another screen is open
+  $("wrap").style.visibility = document.querySelector(".overlay.show") ? "hidden" : "";
+}
+
+// ---------- parse playlist / video links ----------
+function parseList(text) {
+  text = (text || "").trim();
+  const m = text.match(/[?&]list=([\w-]+)/);
+  if (m) return { playlist: m[1] };
+  if (/^(PL|UU|OL|FL)[\w-]{10,}$/.test(text)) return { playlist: text };
+  const ids = [];
+  for (const part of text.split(/[\s,]+/)) {
+    const v = part.match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([\w-]{11})/) || part.match(/^([\w-]{11})$/);
+    if (v) ids.push(v[1]);
+  }
+  return ids.length ? { videos: ids } : null;
+}
+
+// ---------- YouTube player ----------
+// YouTube's own script for controlling the player comes only from www.youtube.com, which is blocked here.
+// This small stand-in sends YouTube's embedded player the same messages that script sends (as read on 26 Dec 2026).
+// YouTube doesn't document these messages, so it could change them. The player itself is not changed in any way.
+const HOST = "https://www.youtube-nocookie.com";
+const YT = { PlayerState: { ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, CUED: 5 } };
+YT.Player = class {
+  static count = 0;
+  constructor(elementId, { videoId, playerVars, events }) {
+    this.id = "yt" + ++YT.Player.count;
+    this.events = events; this.info = {}; this.queue = []; this.open = false;
+    const f = this.frame = document.createElement("iframe");
+    f.id = elementId; f.title = "YouTube video player"; f.width = f.height = "100%"; f.style.border = "0";
+    f.allow = "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+    f.referrerPolicy = "strict-origin-when-cross-origin"; // YouTube refuses to play (code 153) if it can't tell the site
+    f.src = HOST + "/embed/" + (videoId || "") + "?" + new URLSearchParams({ ...playerVars, enablejsapi: 1, origin: location.origin, widgetid: this.id });
+    this.onMessage = e => {
+      if (e.origin !== HOST || e.source !== f.contentWindow) return;
+      let m; try { m = JSON.parse(e.data); } catch (_) { return; }
+      if (m.id !== this.id) return;
+      if (!this.open) { // the player is listening now
+        this.open = true; clearInterval(this.poll);
+        for (const name in this.events) this.send({ event: "command", func: "addEventListener", args: [name] });
+        this.queue.forEach(q => this.send(q)); this.queue = [];
+      }
+      if (m.event === "initialDelivery" || m.event === "infoDelivery") Object.assign(this.info, m.info);
+      else if (this.events[m.event]) {
+        if (m.event === "onStateChange") this.info.playerState = m.info;
+        this.events[m.event]({ data: m.info, target: this });
+      }
+    };
+    window.addEventListener("message", this.onMessage);
+    document.getElementById(elementId).replaceWith(f);
+    this.poll = setInterval(() => this.send({ event: "listening" }), 250); // until the player answers
+  }
+  send(m) { if (this.frame.contentWindow) this.frame.contentWindow.postMessage(JSON.stringify({ ...m, id: this.id, channel: "widget" }), HOST); }
+  command(func, ...args) { const m = { event: "command", func, args }; if (this.open) this.send(m); else this.queue.push(m); }
+  destroy() { clearInterval(this.poll); window.removeEventListener("message", this.onMessage); this.frame.remove(); }
+  getPlayerState() { return this.info.playerState ?? -1; }
+  getPlaylist() { return this.info.playlist || null; }
+  getPlaylistIndex() { return this.info.playlistIndex ?? -1; }
+};
+for (const f of ["playVideo", "pauseVideo", "nextVideo", "playVideoAt", "loadVideoById", "loadPlaylist", "cuePlaylist", "setLoop"])
+  YT.Player.prototype[f] = function (...args) { this.command(f, ...args); };
+
+let player, ready = false, tick = null;
+let pending = null; // what was tapped before YouTube finished loading
+let videoProblem = "";
+let slow = false; // YouTube hasn't answered, so offer to try again
+let slowTimer = null;
+function loadYouTube() {
+  slow = false; clearTimeout(slowTimer); showSlow();
+  if (player) { try { player.destroy(); } catch (_) {} player = null; }
+  if (!$("player")) { const d = document.createElement("div"); d.id = "player"; $("wrap").appendChild(d); }
+  makePlayer();
+  slowTimer = setTimeout(noAnswer, 10000); // if it answers later after all, onReady clears the message
+}
+function noAnswer() {
+  if (ready) return;
+  slow = true;
+  videoProblem = "Video problem: YouTube's player didn't answer (www.youtube-nocookie.com).";
+  showSlow();
+}
+function showSlow() {
+  $("retry").style.display = slow ? "block" : "none";
+  $("msg").textContent = slow ? "📡 Can't reach YouTube.\nGrown-ups: if the internet is on, youtube-nocookie.com may be blocked on this device. Check Screen Time." : pending ? "Loading…" : "";
+  if (listIds.length === 0) refreshLists();
+}
+$("retry").onclick = loadYouTube;
+window.addEventListener("online", () => { if (!ready && slow) loadYouTube(); });
+
+// A player that starts out empty may ignore the first video it is given on an iPad. So when nothing has been
+// loaded yet, the first video gets a new player that is built with it, right inside the tap.
+let blank = true;
+function makePlayer(first) { // first: { videoId, vars, then } to play at once
+  blank = !first;
+  if (player) { ready = false; try { player.destroy(); } catch (_) {} }
+  if (!$("player")) { const d = document.createElement("div"); d.id = "player"; $("wrap").appendChild(d); }
+  player = new YT.Player("player", {
+    width: "100%", height: "100%", ...(first && first.videoId ? { videoId: first.videoId } : {}),
+    playerVars: { ...(first ? { autoplay: 1, ...first.vars } : {}), playsinline: 1, fs: 0, rel: 0, modestbranding: 1, disablekb: 1, iv_load_policy: 3 },
+    events: {
+      onReady: () => {
+        ready = true; if (slow) videoProblem = ""; slow = false; clearTimeout(slowTimer); showSlow(); $("msg").textContent = "";
+        loadTitles();
+        if (first) { try { if (first.then) first.then(); if (!pending) resumeWatching(); } catch (_) {} }
+        if (pending) { const go = pending; pending = null; go(); return; }
+        const src = parseList(cfg.list);
+        if (src && src.playlist && !started) { blank = false; player.cuePlaylist({ listType: "playlist", list: src.playlist }); } // fills "My videos"
+      },
+      onStateChange: e => {
+        if (e.data === YT.PlayerState.PLAYING) { startTick(); videoProblem = ""; clearTimeout(startCheck); } else stopTick();
+        if (e.data === YT.PlayerState.PLAYING && started && !single) rememberVideo();
+        if (e.data === YT.PlayerState.PLAYING || e.data === YT.PlayerState.CUED) refreshLists();
+        if (e.data === YT.PlayerState.ENDED && single) setView("search"); // choose the next one
+      },
+      onAutoplayBlocked: () => { clearTimeout(startCheck); videoProblem = "Video problem: this device didn't let the video start by itself. Tap YouTube's play button on the video."; },
+      onError: e => { videoError(e.data); // video can't be embedded: skip to the next one
+        if (single) { // picked from search, so there is no next one: choose again
+          const bad = single;
+          single = null; started = false;
+          lastResults = lastResults.filter(it => it.id !== bad); if ([100, 101, 150].includes(e.data)) forgetVideo(bad); // removed, or not allowed outside YouTube
+          setView("search");
+          if (view === "search") $("smsg").textContent = "🙈 That video can't play here. Pick another one!";
+          return;
+        }
+        setTimeout(() => { try { player.nextVideo(); } catch (_) {} }, 800);
+      }
+    }
+  });
+};
+
+let single = null; // id of the video picked from search, or null while the playlist plays
+let started = false; // a video has been chosen, so the start screen is done
+let listIds = []; // videos in the parent's playlist
+function rememberVideo() {
+  try {
+    const i = player.getPlaylistIndex(), id = player.getPlaylist()[i];
+    if (id) store.setItem("ntv_last", JSON.stringify({ list: cfg.list, id, i }));
+  } catch (_) {}
+}
+function lastIndex() { // where to continue; the parent may have reordered or changed the playlist since
+  try {
+    const last = JSON.parse(store.getItem("ntv_last"));
+    if (last.list !== cfg.list) return 0;
+    return listIds.length ? Math.max(0, listIds.indexOf(last.id)) : last.i;
+  } catch (_) { return 0; }
+}
+// videoProblem: why the last video didn't play, for grown-ups, shown in settings
+let startCheck = null;
+function videoError(code) {
+  clearTimeout(startCheck);
+  videoProblem = "Video problem: " + ({ 2: "the link isn't valid", 5: "YouTube's player failed", 100: "the video was removed or is private",
+    101: "its owner doesn't allow it outside YouTube", 150: "its owner doesn't allow it outside YouTube",
+    153: "YouTube couldn't tell which site is asking" }[code] || "unknown") + ` (code ${code}).`;
+}
+function expectVideo() { // call after asking for a video to play
+  clearTimeout(startCheck);
+  startCheck = setTimeout(() => {
+    if (view !== "watch" || document.querySelector(".overlay.show")) return;
+    let st = "?"; try { st = player.getPlayerState(); } catch (_) {}
+    if (st !== 1 && st !== 2) videoProblem = `Video problem: it didn't start within 8 seconds (state ${st}).`;
+  }, 8000);
+}
+function loadList(index = lastIndex()) {
+  const src = parseList(cfg.list);
+  if (!src) return false;
+  single = null; started = true;
+  const loop = () => player.setLoop(true);
+  if (blank && src.playlist) makePlayer({ vars: { listType: "playlist", list: src.playlist, index }, then: loop });
+  else if (blank) makePlayer({ videoId: src.videos[index], then: () => { player.loadPlaylist(src.videos, index); loop(); } });
+  else {
+    if (src.playlist) player.loadPlaylist({ listType: "playlist", list: src.playlist, index });
+    else player.loadPlaylist(src.videos, index);
+    loop();
+  }
+  expectVideo();
+  return true;
+}
+
+// ---------- screens: watch, list (my videos), search ----------
+let view = "watch";
+function setView(v) {
+  if (v === "search" && cfg.search === "off") v = "list";
+  view = v; document.documentElement.dataset.view = v; // picks the colour
+  $("navSearch").style.display = cfg.search === "off" ? "none" : "";
+  if (v !== "watch") { stopTick(); try { player.pauseVideo(); } catch (_) {} }
+  show("start", v === "watch" && !started);
+  show("list", v === "list"); show("search", v === "search");
+  for (const [id, name] of [["navWatch", "watch"], ["navList", "list"], ["navSearch", "search"]]) $(id).classList.toggle("on", v === name);
+  if (v === "search") $("smsg").textContent = cfg.apiKey ? "" : "Grown-ups: tap Parents and add a YouTube API key to search.";
+  refreshLists(); updateBar(); openMenu(false);
+}
+let menuTimer = null;
+function openMenu(on) { // only matters sideways; upright the menu always shows
+  clearTimeout(menuTimer);
+  document.documentElement.classList.toggle("playing", view === "watch" && started);
+  document.documentElement.classList.toggle("full", view === "watch" && started && !on);
+  if (on) menuTimer = setTimeout(() => openMenu(false), 3000);
+}
+$("menuBtn").onclick = () => openMenu(true);
+function resumeWatching() { if (started && view === "watch") { try { player.playVideo(); } catch (_) {} } }
+
+function drawCards(box, items) {
+  const key = items.map(i => i.id).join(), old = box.dataset.key || "";
+  if (old !== key) { // redraw only on change, to keep the scroll position
+    const more = old && key.startsWith(old + ","); // the same videos with new ones after them
+    box.dataset.key = key; if (!more) box.innerHTML = "";
+    for (const it of items.slice(box.children.length)) {
+      const c = document.createElement("button"); c.className = "card";
+      const img = document.createElement("img"); img.loading = "lazy"; img.alt = ""; img.src = it.img;
+      c.append(img);
+      c.onclick = it.play;
+      box.appendChild(c);
+    }
+  }
+  items.forEach((it, i) => {
+    const c = box.children[i];
+    c.classList.toggle("now", it.now);
+    if (it.title && c.children.length === 1) { const t = document.createElement("div"); t.textContent = it.title; c.append(t); }
+  });
+}
+function refreshLists() {
+  const src = parseList(cfg.list);
+  if (src && src.videos) listIds = src.videos;
+  else if (src && !single) { try { const ids = player.getPlaylist(); if (ids && ids.length) listIds = ids; } catch (_) {} }
+  let at = -1;
+  if (started && !single) { try { at = player.getPlaylistIndex(); } catch (_) {} }
+  const mine = listIds.map((id, i) => ({ id, title: titles[id], img: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`, now: i === at, play: () => playFromList(i) }));
+  const found = lastResults.map(({ id, title }) => ({ id, title, img: `https://i.ytimg.com/vi/${id}/mqdefault.jpg`, now: id === single, play: () => playFromSearch(id) }));
+  drawCards($("listGrid"), mine);
+  drawCards($("results"), found); drawPicks();
+  drawCards($("nextGrid"), single && found.length ? found : mine);
+  $("lmsg").textContent = mine.length ? "" : !src ? "Grown-ups: tap Parents to add a playlist." : badList ? "Grown-ups: YouTube can't find this playlist. Check the link in Parents, and that the playlist is Public or Unlisted."
+    : ready ? "Tap Watch to start your videos." : slow ? "📡 Can't reach YouTube. Tap Watch to try again." : "Loading…";
+}
+let titles = {}; // video id -> title, for the playlist
+let badList = false; // YouTube says the playlist doesn't exist or is private
+async function loadTitles() {
+  const src = parseList(cfg.list), list = cfg.list, base = "https://www.googleapis.com/youtube/v3/", key = "&key=" + encodeURIComponent(cfg.apiKey);
+  titles = {}; badList = false;
+  if (!src || !cfg.apiKey) { refreshLists(); return; }
+  try {
+    const saved = JSON.parse(store.getItem("ntv_titles"));
+    if (saved.list === list) { titles = saved.titles; refreshLists(); if (Date.now() - saved.at < 3600e3) return; }
+  } catch (_) {}
+  const got = {};
+  try {
+    let token = "";
+    for (let n = 0; n < 4; n++) { // the player holds at most 200 videos
+      const res = await fetch(src.playlist
+        ? base + "playlistItems?part=snippet&maxResults=50&playlistId=" + src.playlist + (token && "&pageToken=" + token) + key
+        : base + "videos?part=snippet&id=" + src.videos.slice(n * 50, n * 50 + 50).join() + key);
+      const data = await res.json();
+      if (cfg.list !== list) return; // changed in the meantime
+      if (data.error) {
+        if (res.status === 404 && !listIds.length) { badList = true; if (view === "watch" && started && !single) setView("list"); else refreshLists(); }
+        return;
+      }
+      for (const it of data.items || []) got[src.playlist ? it.snippet.resourceId.videoId : it.id] = plain(it.snippet.title);
+      token = data.nextPageToken || "";
+      if (src.playlist ? !token : src.videos.length <= n * 50 + 50) break;
+    }
+    titles = got; store.setItem("ntv_titles", JSON.stringify({ list, titles, at: Date.now() }));
+    refreshLists();
+  } catch (_) { /* pictures alone still work */ }
+}
+function waitFor(play) { // YouTube isn't ready: show that something is happening, and play when it is
+  pending = play;
+  setView("watch");
+  if (slow) loadYouTube(); else if (!started) $("msg").textContent = "Loading…";
+}
+function playFromList(i) {
+  if (!ready) { waitFor(() => playFromList(i)); return; }
+  if (started && !single) (player.playVideoAt(i), expectVideo()); else loadList(i);
+  setView("watch");
+}
+function playFromSearch(id) {
+  if (!ready) { waitFor(() => playFromSearch(id)); return; }
+  single = id; started = true;
+  if (blank) makePlayer({ videoId: id }); else player.loadVideoById(id);
+  expectVideo();
+  setView("watch");
+}
+$("navWatch").onclick = () => {
+  if (!started && view === "watch") { start(); return; }
+  if (view !== "watch") { setView("watch"); resumeWatching(); } else openMenu(false);
+};
+$("navList").onclick = () => setView("list");
+$("navSearch").onclick = () => { setView("search"); if (cfg.apiKey && !lastResults.length && !$("picks").children.length) $("sq").focus(); };
+
+function startTick() {
+  if (tick) return;
+  tick = setInterval(() => {
+    watched++;
+    store.setItem("ntv_watched", watched);
+    updateBar();
+    if (watched >= cfg.minutes * 60) askQuiz();
+  }, 1000);
+}
+function stopTick() { clearInterval(tick); tick = null; }
+function updateBar() {
+  // the last 30 seconds before a quiz show on the Watch button, as nothing may cover YouTube's player
+  const left = cfg.minutes * 60 - watched, soon = started && view === "watch" && left <= 30;
+  $("nav").classList.toggle("soon", soon);
+  $("menuBtn").classList.toggle("soon", soon);
+  $("menuBtn").firstChild.textContent = soon ? Math.max(0, left) : "☰";
+  $("navWatch").querySelector("use").setAttribute("href", soon ? "#i-apple" : "#i-tv");
+  $("navWatch").lastChild.data = soon ? "Quiz in " + Math.max(0, left) : "Watch";
+  document.documentElement.style.setProperty("--p", Math.min(100, watched / (cfg.minutes * 60) * 100) + "%");
+}
+
+// ---------- speech ----------
+const ZH = ["零","一","二","三","四","五","六","七","八","九","十"];
+function say(text) {
+  if (!window.speechSynthesis || cfg.lang === "off") return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = cfg.lang; u.rate = 0.8;
+  speechSynthesis.speak(u);
+}
+const zhNum = n => n <= 10 ? ZH[n] : (n < 20 ? "" : ZH[Math.floor(n / 10)]) + "十" + (n % 10 ? ZH[n % 10] : ""); // up to 99
+const inWords = (en, zh) => cfg.lang.startsWith("zh") ? zh : en;
+
+// ---------- quiz ----------
+let cur = null;
+let testing = null; // during "Test quiz": the saved settings to put back afterwards
+const rnd = n => Math.floor(Math.random() * n);
+const pick = list => list[rnd(list.length)];
+const shuffle = list => { for (let i = list.length - 1; i > 0; i--) { const j = rnd(i + 1); [list[i], list[j]] = [list[j], list[i]]; } return list; };
+const MIXES = { both: ["add", "sub"], both20: ["add20", "sub20"], all: ["add20", "sub20", "mul5"], pics: ["shadow", "color", "odd", "size"] };
+let lastKind = "";
+// a question: title (on screen), ask (spoken), hint (shown under the title), choices ({ v, html }), ans, yes (spoken when right)
+function makeQuestion() {
+  const mix = MIXES[cfg.ops] || [cfg.ops];
+  const kind = pick(mix.length > 2 ? mix.filter(k => k !== lastKind) : mix);
+  lastKind = kind;
+  return PICTURES[kind] ? Object.assign({ pics: true, yes: inWords("Yes! Well done!", "答對了！好棒！") }, PICTURES[kind]()) : makeSum(kind);
+}
+
+function makeSum(kind) {
+  let a, b, ans, op, word, hint, rows = 0;
+  const choices = new Set();
+  if (kind.startsWith("mul")) {
+    const top = kind === "mul9" ? 9 : 5;
+    a = rnd(top - 1) + 2; b = rnd(top - 1) + 2; ans = a * b;
+    op = "×"; word = inWords("times", "乘"); rows = a;
+    hint = Array(a).fill("🍎".repeat(b)).join("\n");
+    choices.add(ans);
+    // near misses: one row or one column too many or too few, or one off
+    for (const c of shuffle([ans + a, ans - a, ans + b, ans - b, ans + 1, ans - 1])) if (choices.size < 3) choices.add(c);
+  } else {
+    // two parts and their total, with no zeros, as adding or taking away 0 needs no thinking
+    const hard = kind.endsWith("20"), adding = kind.startsWith("add");
+    let x, y;
+    do { x = rnd(18) + 1; y = rnd(18) + 1; } while (hard ? x < 2 || y < 2 || x + y < 11 || x + y > 20 : x + y > 10);
+    const total = x + y;
+    if (adding) { a = x; b = y; ans = total; op = "+"; word = inWords("plus", "加"); }
+    else { a = total; b = y; ans = x; op = "−"; word = inWords("minus", "減"); }
+    if (hard) { // rows of ten, so a child can see how the first number fills up to ten
+      rows = 2;
+      const all = adding ? [...Array(x).fill("🍎"), ...Array(y).fill("🍌")] : [...Array(x).fill("🍎"), ...Array(y).fill("❌")];
+      hint = all.slice(0, 10).join("") + "\n" + all.slice(10).join("");
+    } else hint = adding ? "🍎".repeat(x) + "  ＋  " + "🍎".repeat(y) : "🍎".repeat(x) + "❌".repeat(y);
+    choices.add(ans);
+    while (choices.size < 3) { const c = ans + rnd(5) - 2; if (c >= 1 && c <= (hard ? 20 : 10)) choices.add(c); }
+  }
+  return { title: `${a} ${op} ${b} = ?`, hint, rows, ans, choices: shuffle([...choices].map(v => ({ v, html: v }))),
+    ask: inWords(`What is ${a} ${word} ${b}?`, `${zhNum(a)} ${word} ${zhNum(b)}，等於多少？`),
+    yes: inWords(`Yes! It's ${ans}!`, `答對了！是${zhNum(ans)}！`) };
+}
+
+// for children who don't know numbers yet. Things whose outlines are easy to tell apart:
+const OUTLINES = ["🦆", "🐘", "🐢", "🦋", "🐌", "🦀", "🚗", "🚲", "⛵", "🍌", "🌳", "🔑", "⭐", "❤️", "🌙"];
+// red and green, or blue and purple, are never shown together, as some children can't tell them apart
+const COLORS = { red: ["#e5392f", "🍎", "🍓", "🚒"], green: ["#43a047", "🐸", "🥦", "🐢"], yellow: ["#fbcf2d", "🍌", "🐥", "⭐"],
+  blue: ["#2f7fe0", "💙", "👖", "🧢"], purple: ["#8e44c4", "🍇", "💜", "🍆"] };
+const GROUPS = [["🐱", "🐶", "🐰", "🐸", "🐥"], ["🚗", "🚂", "🚌", "🚀"], ["🍎", "🍌", "🍓", "🥕"]];
+const PICTURES = {
+  shadow() {
+    const three = shuffle([...OUTLINES]).slice(0, 3), ans = three[0];
+    const title = inWords("Which shadow is the same?", "哪一個是它的影子？");
+    return { title, ask: title, hint: ans, ans, choices: shuffle(three.map(v => ({ v, html: `<span class="shadow">${v}</span>` }))) };
+  },
+  color() {
+    const names = shuffle([pick(["red", "green"]), "yellow", pick(["blue", "purple"])]), ans = pick(names);
+    const title = inWords("Which one is the same color?", "哪一個顏色一樣？");
+    return { title, ask: title, hint: `<div class="blob" style="background:${COLORS[ans][0]}"></div>`, ans,
+      choices: names.map(v => ({ v, html: pick(COLORS[v].slice(1)) })) };
+  },
+  odd() {
+    const [g, h] = shuffle([...GROUPS]), same = pick(g), ans = pick(h);
+    const title = inWords("Which one is different?", "哪一個不一樣？");
+    return { title, ask: title, hint: "", ans, choices: shuffle([same, same, same, ans].map(v => ({ v, html: v }))) };
+  },
+  size() {
+    const thing = pick(GROUPS.flat());
+    const ans = cfg.lang !== "off" && rnd(2) ? "small" : "big"; // without the voice, always the biggest, so the child can learn what to do
+    const title = ans === "big" ? inWords("Which one is the biggest?", "哪一個最大？") : inWords("Which one is the smallest?", "哪一個最小？");
+    return { title, ask: title, hint: "", ans,
+      choices: shuffle([["big", 1.1], ["middle", 0.68], ["small", 0.36]].map(([v, size]) => ({ v, html: `<span style="font-size:${size}em">${thing}</span>` }))) };
+  },
+};
+
+const QUESTIONS = 3, MOST = 10; // right answers needed in each quiz, with a star for each; wrong answers can add more, up to MOST
+let needed = QUESTIONS, right = 0, asked = []; // in this quiz
+let askAgain = null; // repeats the question after a wrong answer
+function askQuiz() {
+  stopTick();
+  try { player.pauseVideo(); } catch (_) {}
+  needed = QUESTIONS; right = 0; asked = [];
+  drawStars();
+  nextQuestion();
+}
+function drawStars() {
+  $("stars").style.setProperty("--n", needed);
+  $("stars").innerHTML = Array.from({ length: needed }, (_, i) => `<span${i < right ? ' class="won"' : ""}>⭐</span>`).join("");
+}
+function nextQuestion() {
+  clearTimeout(askAgain);
+  let same; // not one of the last 4 questions again. There are only 5 colors, so a longer memory could leave nothing to ask
+  do { cur = makeQuestion(); same = cur.title + (cur.pics ? cur.hint || cur.choices.map(c => c.html).sort() : ""); } while (asked.slice(-4).includes(same));
+  asked.push(same);
+  $("quiz").classList.toggle("pics", !!cur.pics);
+  $("q").textContent = cur.title;
+  $("dots").innerHTML = cur.hint;
+  $("dots").className = cur.rows ? "rows" : "";
+  $("dots").style.setProperty("--rows", cur.rows || 1);
+  $("yay").style.display = "none";
+  $("again").style.display = cfg.lang === "off" ? "none" : "";
+  $("answers").style.display = "flex";
+  $("answers").className = cur.choices.length === 4 ? "four" : "";
+  $("answers").innerHTML = "";
+  for (const c of cur.choices) {
+    const btn = document.createElement("button");
+    btn.innerHTML = c.html;
+    btn.onclick = () => answer(c.v, btn);
+    $("answers").appendChild(btn);
+  }
+  $("quizGear").style.display = testing ? "none" : "";
+  show("quiz", true);
+  say(cur.ask);
+}
+
+function answer(c, btn) {
+  clearTimeout(askAgain); // so the question doesn't talk over the praise
+  if (c === cur.ans) {
+    $("answers").style.display = "none"; $("again").style.display = "none";
+    if (cur.pics) $("q").textContent = $("dots").innerHTML = ""; // room for the happy TV
+    $("yay").style.display = "block";
+    $("quizGear").style.display = "none"; // comes back with the next question
+    right++;
+    $("stars").children[right - 1].className = "won";
+    say(cur.yes);
+    if (right < needed) { setTimeout(nextQuestion, 2200); return; }
+    if (testing) { // leave the timer alone and go back to the settings
+      setTimeout(() => { Object.assign(cfg, testing); testing = null; show("quiz", false); show("settings", true); }, 2200);
+      return;
+    }
+    watched = 0; store.setItem("ntv_watched", 0); updateBar();
+    setTimeout(() => { show("quiz", false); resumeWatching(); }, 2200);
+  } else {
+    if (cfg.extra === "on" && !cur.missed && needed < MOST) { needed++; drawStars(); } // once for each question
+    cur.missed = true;
+    btn.classList.add("shake");
+    setTimeout(() => { btn.disabled = true; }, 400); // fades out, so it can't be picked again
+    const d = $("dots"); d.classList.remove("count"); void d.offsetWidth; d.classList.add("count"); // look here: count or compare these
+    say(inWords("Try again", "再試一次"));
+    askAgain = setTimeout(() => say(cur.ask), 1200);
+  }
+}
+$("again").onclick = () => cur && say(cur.ask);
+
+// ---------- search all of YouTube (strict SafeSearch, embeddable only) ----------
+let lastResults = [];
+const plain = t => t.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+const MAX_PAGES = 4; // 50 videos each; every page uses one of YouTube's 100 searches a day
+let nextPage = null; // the saved search on screen, while it has more results to load
+let searchId = 0; // tells a late answer to an older search from the current one
+async function fetchResults(q, token) {
+  const url = "https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=50"
+    + "&safeSearch=strict&videoEmbeddable=true&videoSyndicated=true&q=" + encodeURIComponent(q)
+    + (token ? "&pageToken=" + encodeURIComponent(token) : "") + "&key=" + encodeURIComponent(cfg.apiKey);
+  const data = await (await fetch(url)).json();
+  if (data.error) throw new Error(data.error.message);
+  return data;
+}
+let searchProblem = ""; // the reason for grown-ups, shown in settings
+function explain(e) {
+  const m = e.message.replace(/<[^>]*>/g, "");
+  if (e instanceof TypeError) return ["📡 No internet. Try again soon!", ""];
+  const why = /quota/i.test(m) ? "Today's 100 YouTube searches are used up. They come back once a day."
+    : /referer|referrer/i.test(m) ? "The API key's website restriction doesn't allow this page."
+    : /has not been used|disabled|blocked/i.test(m) ? "The API key isn't allowed to use YouTube Data API v3."
+    : /API key/i.test(m) ? "YouTube didn't accept this API key." : m;
+  return ["😴 Search is resting. Try My videos!", "Search problem: " + why];
+}
+function drawPicks() {
+  const box = $("picks"), on = cfg.apiKey && cfg.search !== "off", text = on ? cfg.picks : "";
+  box.classList.toggle("row1", lastResults.length > 0);
+  if (box.dataset.key === text) return;
+  box.dataset.key = text; box.innerHTML = "";
+  for (const part of text.split(/[,，、\n]/).map(t => t.trim()).filter(Boolean)) {
+    const emoji = (part.match(/^\p{Extended_Pictographic}[\p{Extended_Pictographic}\p{Emoji_Modifier}\u200d\ufe0f]*/u) || [""])[0];
+    const word = part.slice(emoji.length).trim();
+    if (!word) continue;
+    const b = document.createElement("button"), pic = document.createElement("span");
+    b.className = "pick"; pic.textContent = emoji || "⭐"; b.append(pic, word);
+    b.onclick = () => { $("sq").value = word; doSearch(); };
+    box.appendChild(b);
+  }
+}
+// Searches are kept on this device, so repeating one doesn't use up another of the 100 a day.
+// They are used for a day, then fetched again. An older one still shows if YouTube refuses;
+// YouTube's rules allow keeping results for at most 30 days.
+const DAY = 86400e3, MAX_SAVED = 40;
+let saved = {}; // search words -> { at, items: [{ id, title }], token, pages }
+try { saved = JSON.parse(store.getItem("ntv_search")) || {}; } catch (_) {}
+function saveSearches() {
+  const keep = Object.entries(saved).filter(([, s]) => Date.now() - s.at < 30 * DAY).sort((a, b) => b[1].at - a[1].at).slice(0, MAX_SAVED);
+  saved = Object.fromEntries(keep);
+  try { store.setItem("ntv_search", JSON.stringify(saved)); } catch (_) { /* storage is full: remembered until closed */ }
+}
+saveSearches(); // drops the ones that are too old
+function forgetSearches() { saved = {}; store.removeItem("ntv_search"); }
+function forgetVideo(id) { // it can't play here, so don't offer it again
+  for (const s of Object.values(saved)) s.items = s.items.filter(it => it.id !== id);
+  saveSearches();
+}
+const asking = new Map(); // requests on their way, so quick repeated taps share one
+function askOnce(name, ask) {
+  if (!asking.has(name)) asking.set(name, ask().finally(() => asking.delete(name)));
+  return asking.get(name);
+}
+function addPage(s, data) {
+  const have = new Set(s.items.map(it => it.id)); // YouTube repeats some videos between pages
+  for (const it of data.items || []) if (!have.has(it.id.videoId)) s.items.push({ id: it.id.videoId, title: plain(it.snippet.title) });
+  s.token = data.nextPageToken || ""; s.pages++;
+}
+const firstPage = q => askOnce(q, async () => {
+  const s = { at: Date.now(), items: [], token: "", pages: 0 };
+  addPage(s, await fetchResults(q));
+  saved[q] = s; saveSearches();
+  return s;
+});
+const morePages = (q, s) => askOnce(q + "\n" + s.token, async () => { addPage(s, await fetchResults(q, s.token)); saveSearches(); });
+async function doSearch() {
+  const words = $("sq").value.trim().replace(/\s+/g, " ").toLowerCase();
+  const q = !words || /\bfor kids$/.test(words) ? words : words + " for kids"; // typed words and pictures alike
+  if (!q || !cfg.apiKey || cfg.search === "off") return;
+  const id = ++searchId;
+  $("sq").blur(); $("smsg").textContent = "…"; $("more").textContent = ""; lastResults = []; nextPage = null; refreshLists();
+  let s = Object.hasOwn(saved, q) ? saved[q] : null, problem = "";
+  if (!s || Date.now() - s.at >= DAY) {
+    try { s = await firstPage(q); }
+    catch (e) {
+      const [message, why] = explain(e);
+      if (id !== searchId) return;
+      if (!s) { $("smsg").textContent = message; searchProblem = why; return; }
+      problem = why; // the older results are better than none
+    }
+  }
+  if (id !== searchId || cfg.search === "off") return;
+  searchProblem = problem;
+  showSearch(q, s);
+  $("smsg").textContent = lastResults.length ? "" : "🤷 Nothing found. Try another word!";
+  $("search").scrollTop = 0;
+}
+function showSearch(q, s) {
+  lastResults = s.items.slice();
+  nextPage = s.token && s.pages < MAX_PAGES ? { q, s } : null;
+  refreshLists();
+}
+async function loadMore() {
+  if (!nextPage || cfg.search === "off") return;
+  const { q, s } = nextPage, id = searchId;
+  nextPage = null; // one page at a time
+  $("more").textContent = "Loading more…";
+  try {
+    await morePages(q, s);
+    if (id === searchId && cfg.search !== "off") showSearch(q, s);
+  } catch (_) { /* keep what is already there */ }
+  finally { if (id === searchId) $("more").textContent = ""; }
+}
+$("search").addEventListener("scroll", () => {
+  const e = $("search");
+  if (view === "search" && e.scrollHeight - e.scrollTop - e.clientHeight < 600) loadMore();
+}, { passive: true });
+$("sGo").onclick = doSearch;
+$("sq").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); doSearch(); } });
+
+// ---------- start (first tap also unlocks sound on iPad) ----------
+function start() {
+  say(" ");
+  if (!ready) { pending = start; if (!slow) $("msg").textContent = "Loading…"; return; }
+  if (!loadList()) {
+    if (cfg.apiKey && cfg.search !== "off") setView("search");
+    else $("msg").textContent = "Grown-ups: tap Parents to add a playlist.";
+    return;
+  }
+  setView("watch");
+  if (watched >= cfg.minutes * 60) setTimeout(askQuiz, 1500);
+}
+$("startBtn").onclick = start;
+
+// ---------- parent settings: gear, then the parent's passcode ----------
+// The passcode is kept on this device only. Forgetting it, or having none yet on a device that is already set up,
+// leads to long multiplications: easy with a calculator, hard for a child. Every answer has four digits, like the passcode.
+let resumeAfter = false; // a video was playing when the gear was tapped
+function resumeVideo() { if (resumeAfter) { try { player.playVideo(); } catch (_) {} } }
+let gate = null; // the step being shown: enter, sum, choose or repeat
+let typed = "", chosen = "", sumAns = "", sumsLeft = 0, afterGate = null, waitTimer = null;
+const passcode = () => store.getItem("ntv_pass");
+const GATE = {
+  enter: ["For grown-ups", "Enter your passcode."],
+  sum: ["For grown-ups", ""],
+  choose: ["Choose a passcode", "Pick 4 digits your child won't guess."],
+  repeat: ["Choose a passcode", "Type the same 4 digits again."],
+};
+function gateStep(step, msg) {
+  gate = step; typed = "";
+  $("gateH").textContent = GATE[step][0];
+  $("gateMsg").textContent = msg || GATE[step][1];
+  $("gateQ").textContent = "";
+  if (step === "sum") {
+    const two = () => { const n = rnd(67) + 32; return n % 10 ? n : n + 1; }; // 32 to 98, never a round number
+    const a = two(), b = two();
+    sumAns = String(a * b);
+    $("gateQ").textContent = `${a} × ${b}`;
+  }
+  $("gateForgot").style.display = step === "enter" ? "" : "none";
+  drawBoxes(); checkWait();
+}
+function drawBoxes() {
+  [...$("boxes").children].forEach((box, i) => { box.textContent = i < typed.length ? (gate === "sum" ? typed[i] : "●") : ""; });
+}
+function openGate(step, then, msg) { afterGate = then; show("gate", true); gateStep(step, msg); }
+function closeGate() { gate = null; typed = chosen = ""; clearTimeout(waitTimer); show("gate", false); }
+
+// Every 5 wrong tries mean a wait: 1 minute, then 2, then 5. It outlasts closing the app.
+const wrong = () => Number(store.getItem("ntv_wrong") || 0);
+function waitLeft() {
+  const left = Number(store.getItem("ntv_wait") || 0) - Date.now();
+  if (left > 300000) store.setItem("ntv_wait", Date.now() + 300000); // the device's clock was set back
+  return Math.max(0, Math.min(left, 300000));
+}
+function addWrong() {
+  const n = wrong() + 1;
+  store.setItem("ntv_wrong", n);
+  if (n % 5 === 0) store.setItem("ntv_wait", Date.now() + [1, 2, 5][Math.min(n / 5, 3) - 1] * 60000);
+}
+function forgetWrong() { store.removeItem("ntv_wrong"); store.removeItem("ntv_wait"); }
+let waiting = false;
+function checkWait() {
+  clearTimeout(waitTimer);
+  const left = gate === "enter" || gate === "sum" ? Math.ceil(waitLeft() / 1000) : 0;
+  $("pad").classList.toggle("off", left > 0);
+  if (left) {
+    waiting = true;
+    $("gateMsg").textContent = `Too many tries. Wait ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}.`;
+    waitTimer = setTimeout(checkWait, 500);
+  } else if (waiting) { waiting = false; $("gateMsg").textContent = GATE[gate][1] || "Try again."; }
+}
+
+function typeKey(k) {
+  if (!gate || typed.length === 4 || ((gate === "enter" || gate === "sum") && waitLeft())) return;
+  typed = k === "back" ? typed.slice(0, -1) : typed + k;
+  drawBoxes();
+  if (typed.length === 4) setTimeout(checkGate, 200); // long enough to see the last one
+}
+function checkGate() {
+  if (typed.length !== 4) return; // closed meanwhile
+  if (gate === "enter") {
+    if (typed !== passcode()) { addWrong(); shakeBoxes(); return gateStep("enter", "That's not it. Try again."); }
+    forgetWrong(); finishGate();
+  } else if (gate === "sum") {
+    if (typed !== sumAns) { addWrong(); shakeBoxes(); return gateStep("sum", "Not quite. Try this one."); }
+    if (--sumsLeft > 0) return gateStep("sum", `Right. ${sumsLeft} more.`);
+    forgetWrong(); gateStep("choose");
+  } else if (gate === "choose") {
+    if (/^(\d)\1+$/.test(typed) || "01234567890 09876543210".includes(typed)) { shakeBoxes(); return gateStep("choose", "That one is easy to guess. Pick another."); }
+    chosen = typed; gateStep("repeat");
+  } else {
+    if (typed !== chosen) { shakeBoxes(); return gateStep("choose", "Those two didn't match. Choose again."); }
+    store.setItem("ntv_pass", chosen); finishGate();
+  }
+}
+function finishGate() { const then = afterGate; closeGate(); then(); }
+function shakeBoxes() { const b = $("boxes"); b.classList.remove("shake"); void b.offsetWidth; b.classList.add("shake"); }
+for (const k of ["1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "back"]) {
+  const b = document.createElement(k ? "button" : "div");
+  b.textContent = k === "back" ? "⌫" : k;
+  if (k === "back") b.setAttribute("aria-label", "Delete");
+  if (k) b.onclick = () => typeKey(k);
+  $("pad").appendChild(b);
+}
+document.addEventListener("keydown", e => { // a keyboard attached to the iPad
+  if (!gate || e.metaKey || e.ctrlKey) return;
+  if (/^\d$/.test(e.key)) typeKey(e.key); else if (e.key === "Backspace") typeKey("back");
+});
+
+$("gear").onclick = $("quizGear").onclick = () => {
+  resumeAfter = tick !== null;
+  stopTick(); try { player.pauseVideo(); } catch (_) {}
+  if (passcode()) return openGate("enter", openSettings);
+  if (!cfg.list && !cfg.apiKey) return openGate("choose", openSettings); // a new device: nothing to protect yet
+  sumsLeft = 1;
+  openGate("sum", openSettings, "New: a passcode only you know. Answer this once to choose it. A calculator is fine.");
+};
+$("gateForgot").onclick = () => { sumsLeft = 3; gateStep("sum", "Answer 3 of these to choose a new passcode. A calculator is fine."); };
+$("gateCancel").onclick = () => {
+  const changing = afterGate !== openSettings;
+  closeGate();
+  if (changing) show("settings", true); else resumeVideo();
+};
+$("sPass").onclick = () => {
+  show("settings", false);
+  openGate("choose", () => { show("settings", true); $("sNote").textContent = "✓ Passcode changed."; });
+};
+const FIELDS = ["sList", "sMin", "sKey", "sSearch", "sPicks", "sLang", "sOps", "sExtra"];
+const formState = () => JSON.stringify(FIELDS.map(id => $(id).value));
+let openState = "", closing = false; // closing: warned once about unsaved changes
+function calm() { closing = false; $("sNote").textContent = ""; $("sClose").textContent = "Close"; }
+for (const id of FIELDS) $(id).addEventListener("input", calm);
+function noteOps() {
+  const pics = $("sOps").value === "pics" || PICTURES[$("sOps").value];
+  $("opsNote").textContent = pics && $("sLang").value === "off" ? "Turn on Voice above, so your child can hear the question." : "";
+}
+$("sOps").addEventListener("input", noteOps); $("sLang").addEventListener("input", noteOps);
+function openSettings() {
+  $("sList").value = cfg.list; $("sKey").value = cfg.apiKey; $("sMin").value = cfg.minutes; $("sLang").value = cfg.lang; $("sOps").value = cfg.ops; $("sExtra").value = cfg.extra; $("sSearch").value = cfg.search; $("sPicks").value = cfg.picks;
+  $("keyNote").textContent = searchProblem; $("listNote").textContent = videoProblem;
+  calm(); noteOps(); openState = formState();
+  show("settings", true);
+}
+$("sSave").onclick = () => {
+  const list = $("sList").value.trim(), changed = list !== cfg.list, newKey = $("sKey").value.trim() !== cfg.apiKey;
+  if (list && !parseList(list)) {
+    $("sNote").textContent = "That isn't a playlist or video link. On YouTube, open the playlist, tap Share, then Copy link.";
+    return;
+  }
+  cfg.list = list; cfg.apiKey = $("sKey").value.trim();
+  cfg.minutes = Math.max(1, Number($("sMin").value) || 10);
+  cfg.lang = $("sLang").value; cfg.ops = $("sOps").value; cfg.extra = $("sExtra").value; cfg.search = $("sSearch").value; cfg.picks = $("sPicks").value.trim();
+  if (newKey) { searchProblem = ""; forgetSearches(); }
+  if (cfg.search === "off") lastResults = [];
+  save(); show("settings", false); updateBar();
+  $("msg").textContent = "";
+  if (changed) listIds = [];
+  if (changed && ready && loadList()) setView("watch"); // same playlist: carry on where it was
+  else { setView(view); resumeVideo(); }
+  if (changed || newKey) loadTitles();
+};
+$("sQuiz").onclick = () => { // tries the choices on screen, saved or not
+  testing = { ops: cfg.ops, extra: cfg.extra, lang: cfg.lang };
+  cfg.ops = $("sOps").value; cfg.extra = $("sExtra").value; cfg.lang = $("sLang").value;
+  show("settings", false); askQuiz();
+};
+$("sReset").onclick = () => {
+  watched = 0; store.setItem("ntv_watched", 0); updateBar();
+  if ($("quiz").classList.contains("show")) { show("quiz", false); resumeAfter = started && view === "watch"; } // a grown-up let this quiz go
+  $("sNote").textContent = `✓ Timer reset. Next quiz after ${cfg.minutes} min of watching.`;
+};
+$("sClose").onclick = () => {
+  if (formState() !== openState && !closing) {
+    closing = true;
+    $("sNote").textContent = "Your changes aren't saved."; $("sClose").textContent = "Close without saving";
+    return;
+  }
+  show("settings", false); resumeVideo();
+};
+
+// ---------- touch ----------
+// Safari drops a click when the finger slides a little or another finger is resting on the screen,
+// which small children do all the time. Each touch that starts on a button and ends near it counts.
+// Video cards keep Safari's own click, because they sit in lists that scroll.
+const touches = new Map(); // touch id -> button
+const near = (t, r) => t.clientX > r.left - 30 && t.clientX < r.right + 30 && t.clientY > r.top - 30 && t.clientY < r.bottom + 30;
+document.addEventListener("touchstart", e => {
+  for (const t of e.changedTouches) {
+    const b = t.target.closest && t.target.closest("button");
+    if (b) { touches.set(t.identifier, b); b.classList.add("press"); }
+  }
+}, { passive: true });
+document.addEventListener("touchmove", e => { // a slide on a button is still a tap, not a scroll
+  const b = e.target.closest && e.target.closest("button");
+  if (b && !b.matches(".card, .pick") && e.cancelable) e.preventDefault();
+}, { passive: false });
+document.addEventListener("touchend", e => {
+  for (const t of e.changedTouches) {
+    const b = touches.get(t.identifier);
+    touches.delete(t.identifier);
+    if (!b) continue;
+    b.classList.remove("press");
+    if (b.matches(".card, .pick")) continue;
+    if (e.cancelable) e.preventDefault(); // no second click from Safari
+    const r = b.getBoundingClientRect();
+    const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    if (!near(t, r) || !b.contains(top)) continue; // slid away, or a quiz has covered it
+    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+    b.click();
+  }
+}, { passive: false });
+document.addEventListener("touchcancel", e => {
+  for (const t of e.changedTouches) { const b = touches.get(t.identifier); if (b) b.classList.remove("press"); touches.delete(t.identifier); }
+});
+// iOS can leave the page shifted after the keyboard closes, so taps land beside the buttons
+document.addEventListener("focusout", () => setTimeout(() => window.scrollTo(0, 0), 100));
+
+// ---------- phone sideways: keep the page beside the camera cutout ----------
+// With viewport-fit=cover, iOS passes the cutout's inset on to YouTube's frame too, and YouTube then draws the
+// video that much too far right and cuts off its right side. Without cover the inset is 0 in both.
+const sideways = matchMedia("(orientation: landscape) and (max-height: 500px)");
+const viewportTag = document.querySelector("meta[name=viewport]"), cover = viewportTag.content;
+function fitViewport() {
+  const want = sideways.matches ? cover.replace("viewport-fit=cover", "viewport-fit=auto") : cover;
+  if (viewportTag.content !== want) viewportTag.content = want;
+}
+sideways.addEventListener("change", fitViewport);
+fitViewport();
+
+// ---------- after another app or a turn of the screen ----------
+// iOS can bring a Home Screen app back, or turn it upright, with the page slid up under the status bar, while the page still believes
+// it is at the top, so asking for the top does nothing. Going down one pixel and back up should make iOS place it again (not proven on a phone).
+let returns = 0, turns = 0, before = "";
+function settle() {
+  if (/^(INPUT|SELECT)$/.test(document.activeElement.tagName)) return; // the keyboard moves the page itself
+  const d = document.documentElement;
+  d.style.height = "calc(100% + 2px)"; // room to scroll by a pixel
+  window.scrollTo(0, 1);
+  setTimeout(() => { window.scrollTo(0, 0); setTimeout(() => { d.style.height = ""; }, 60); }, 60);
+}
+function settleSoon(first, second) {
+  if (!navigator.standalone) return;
+  const v = window.visualViewport || {};
+  before = `${innerHeight} scroll ${Math.round(scrollY)} page ${Math.round(v.pageTop)}`; // for the tap test
+  setTimeout(settle, first); setTimeout(settle, second);
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") { returns++; fitViewport(); settleSoon(100, 800); }
+});
+// later than for a return, because iOS is still turning the page when this arrives
+matchMedia("(orientation: portrait)").addEventListener("change", () => { turns++; settleSoon(400, 1200); });
+
+// ---------- tap test: shows where the page thinks a tap landed; reopening the app ends it ----------
+$("sTap").onclick = () => {
+  $("sClose").onclick();
+  if ($("settings").classList.contains("show") || $("tapInfo")) return;
+  const info = document.createElement("div"), dot = document.createElement("div"), probe = document.createElement("div");
+  info.id = "tapInfo"; dot.id = "tapDot"; dot.style.left = "-99px";
+  probe.style.cssText = "position:absolute;visibility:hidden;padding:var(--st) var(--sr) var(--sb) var(--sl)";
+  document.body.append(probe, dot, info);
+  let last = "tap anywhere", count = 0;
+  const draw = () => {
+    const v = window.visualViewport || {}, d = document.documentElement, r = $("nav").getBoundingClientRect(), c = getComputedStyle(probe), f = Math.round;
+    info.textContent = ["TAP TEST 26 Dec I   turns " + turns + (sideways.matches ? "   sideways" : ""),
+      `returns ${returns} ${before}`,
+      `window ${innerWidth}x${innerHeight}  screen ${screen.width}x${screen.height}`,
+      `page ${d.clientHeight}/${d.scrollHeight}  scroll ${f(scrollY)}`,
+      `visual ${f(v.height)} top ${f(v.offsetTop)} page ${f(v.pageTop)}`,
+      `safe ${c.paddingTop} ${c.paddingRight} ${c.paddingBottom} ${c.paddingLeft}`,
+      `buttons ${f(r.top)}-${f(r.bottom)}  app ${navigator.standalone ? "icon" : "browser"}`,
+      `video ${player && player.getPlayerState ? player.getPlayerState() : "none"} ${videoProblem}`,
+      `tap ${count}: ${last}`].join("\n");
+  };
+  document.addEventListener("touchstart", e => {
+    const t = e.changedTouches[0], b = t.target.closest("button"), f = Math.round;
+    count++; last = `${f(t.clientX)},${f(t.clientY)} scr ${f(t.screenX)},${f(t.screenY)}\n  on ${(b || t.target).id || (b || t.target).className || t.target.tagName}`;
+    dot.style.left = t.pageX + "px"; dot.style.top = t.pageY + "px"; draw();
+  }, { passive: true, capture: true });
+  matchMedia("(orientation: portrait)").addEventListener("change", draw);
+  setInterval(draw, 500); draw();
+};
+
+updateBar();
+setView("watch");
+loadYouTube();
+</script>
+</body>
+</html>
