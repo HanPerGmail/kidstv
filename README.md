@@ -94,7 +94,7 @@ To finish, triple-click again and enter the passcode.
 
 ## Good to know
 
-- **No filter is perfect.** Strict filtering can miss things. For the most control, turn Search off and use your own playlist. YouTube's player may still suggest other videos when paused.
+- **No filter is perfect.** Strict filtering can miss things. For the most control, turn Search off and use your own playlist. When a video pauses, Kids TV shows its own screen instead of YouTube's suggestions, but they can still appear for a moment.
 - **Search limit:** YouTube allows 100 searches a day by default, shared by every device that uses the same key. Scrolling far down the results can use up to 4. Each device remembers its searches for a day, even after closing, so repeating one is free. If the limit runs out, older results still show for up to 30 days.
 - **Watching sideways:** the menu hides. Tap ☰ to bring it back for 3 seconds.
 - **During a quiz:** a parent can tap the gear, then **Reset timer**, to skip it.
