@@ -135,10 +135,15 @@
   #stars .won { opacity: 1; filter: none; animation: hop .45s; }
   #dots.rows { white-space: pre-line; text-align: left; font-size: min(44px, 6.5vw, calc(30vh / var(--rows))); } /* times tables: 3 × 4 is 3 rows of 4 */
   #dots:empty { display: none; }
+  #quiz.long #q { font-size: min(9.5vw, 20vh, 100px); }
+  #quiz.long #answers button { width: min(27vw, 34vh, 180px); font-size: min(10vw, 13vh, 66px); }
+  #quiz #dots:empty + #answers { margin-top: 24px; }
+  #dots.few { font-size: min(13vw, 14vh, 84px); }
+  .gap { display: inline-block; width: 1em; height: 1em; margin-left: .15em; border: .07em dashed var(--quiet); border-radius: .25em; vertical-align: -.12em; }
   /* picture quizzes: a short question for a grown-up to read, one large picture, and light tiles */
   #quiz.pics #q { font-size: min(7vw, 9vh, 40px); letter-spacing: 0; white-space: normal; }
   #quiz.pics #dots { font-size: min(34vw, 26vh, 200px); line-height: 1.15; margin: 4px 0 20px; }
-  #quiz.pics #dots:empty + #answers { margin-top: 24px; }
+  #quiz.pics #dots.line { font-size: min(10.5vw, 15vh, 84px); line-height: 1.3; white-space: nowrap; }
   #quiz.pics #answers button { background: #fffaf0; --edge: #b7a5d6; font-size: min(16vw, 20vh, 100px); line-height: 1; }
   #quiz.pics #answers.four { flex-wrap: wrap; max-width: calc(2 * min(34vw, 26vh, 190px) + 28px); gap: 24px 20px; }
   #quiz.pics #answers.four button { width: min(34vw, 26vh, 190px); height: min(34vw, 26vh, 190px); font-size: min(23vw, 17vh, 125px); }
@@ -181,15 +186,11 @@
   .seg button { flex: 1 1 0; min-width: 0; min-height: 48px; padding: 6px 4px; border: 2px solid var(--line); border-radius: 14px; background: none; font-size: 16px; font-weight: 600; }
   .seg button.on { border-color: transparent; background: var(--yellow); color: var(--ink); }
   .seg.tall button { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; line-height: 1.2; padding: 10px 4px; border-radius: 20px; font-size: 17px; font-weight: 700; }
-  .seg b { display: block; margin-bottom: 4px; font-size: 28px; line-height: 1.3; }
+  .seg b { display: block; margin-bottom: 4px; font-size: min(26px, 7vw); white-space: nowrap; line-height: 1.3; }
   .duo i { margin-left: -.25em; font-style: normal; }
+  .seg.tall { display: grid; grid-template-columns: 1fr 1fr 1fr; }
+  @media (max-width: 599px) { .seg.tall { grid-template-columns: 1fr 1fr; } }
   .seg small { display: block; margin-top: 2px; font-size: 13px; font-weight: 500; }
-  #sizes { margin-top: 8px; }
-  #sizes:empty, #moreQuiz { display: none; }
-  #moreQuiz.show { display: block; width: 100%; max-width: 600px; }
-  #sMore { margin-top: 14px; min-height: 44px; border: 0; background: none; font-size: 17px; font-weight: 600; }
-  #sMore::after { content: " ▾"; }
-  #sMore[aria-expanded=true]::after { content: " ▴"; }
   #settings .row { position: sticky; bottom: 0; width: 100%; padding: 12px 0 calc(12px + var(--sb)); background: var(--surface); }
 
   .hint { width: 100%; max-width: 600px; margin: 6px 0 0; text-align: left; font-size: 15px; font-weight: 600; color: var(--warn); }
@@ -378,25 +379,22 @@
   <label>Search pictures (a picture and a word, with commas between; "for kids" is added to every search, typed ones too)</label>
   <input id="sPicks">
   <h3>Quiz</h3>
-  <label>Your child is learning</label>
-  <div class="seg tall" id="levels">
-    <button data-v="pics"><b class="duo">🦆<i class="shadow">🦆</i></b>Pictures<small>Can't read numbers yet</small></button>
-    <button data-v="plus"><b>1+2</b>+ and −</button>
-    <button data-v="times"><b>3×4</b>Times tables</button>
+  <label>Level (each quiz mixes pictures and numbers)</label>
+  <div class="seg tall" data-for="sOps">
+    <button data-v="pics"><b class="duo">🦆<i class="shadow">🦆</i></b>Pictures only<small>No numbers yet</small></button>
+    <button data-v="easy"><b>1 2 3</b>Easy<small>Counting, + up to 5</small></button>
+    <button data-v="medium"><b>5 + 3</b>Medium<small>+ and − up to 10</small></button>
+    <button data-v="hard"><b>4 × 3</b>Hard<small>+ and − up to 20,<br>× up to 5 × 5</small></button>
+    <button data-v="harder"><b>46 + 27</b>Harder<small>+ and − up to 100,<br>× up to 9 × 9</small></button>
+    <button data-v="expert"><b>340 + 275</b>Expert<small>+ and − up to 1000,<br>× up to 9 × 9</small></button>
   </div>
-  <div class="seg" id="sizes"></div>
   <label>Voice that reads the questions</label>
   <div class="seg" data-for="sLang"><button data-v="off">Off</button><button data-v="zh-TW">中文</button><button data-v="en-US">English</button></div>
   <div id="opsNote" class="hint"></div>
   <label>Minutes of watching between quizzes</label>
   <input id="sMin" type="number" min="1" max="60">
-  <button id="sMore" aria-expanded="false">More quiz choices</button>
-  <div id="moreQuiz">
-    <label id="kindsLabel">Which questions</label>
-    <select id="sKind"></select>
-    <label>After a wrong answer</label>
-    <div class="seg" data-for="sExtra"><button data-v="off">Stay at 3 questions</button><button data-v="on">Add one, up to 10</button></div>
-  </div>
+  <label>After a wrong answer</label>
+  <div class="seg" data-for="sExtra"><button data-v="off">Stay at 3 questions</button><button data-v="on">Add one, up to 10</button></div>
   <input type="hidden" id="sOps"><input type="hidden" id="sLang"><input type="hidden" id="sExtra">
   <h3>This device</h3>
   <label>Passcode for these settings</label>
@@ -413,9 +411,11 @@
 
 <script>
 // ---------- settings (stored on this device) ----------
-const DEF = { list: "", apiKey: "", minutes: 10, lang: "off", ops: "both", extra: "off", search: "on",
+const DEF = { list: "", apiKey: "", minutes: 10, lang: "off", ops: "medium", extra: "off", search: "on",
   picks: "🦕 Dinosaurs, 🚂 Trains, 🔢 Numbers, 🔤 ABC phonics, 🐶 Puppies, 🚒 Fire trucks, 🎵 Songs, 🎨 Drawing" };
 let cfg = Object.assign({}, DEF, JSON.parse(localStorage.getItem("ntv_cfg") || "{}"));
+const OLD_OPS = { shadow: "pics", color: "pics", odd: "pics", size: "pics", add: "medium", sub: "medium", both: "medium", both20: "hard", all: "hard", mul5: "hard", mul9: "harder" };
+cfg.ops = OLD_OPS[cfg.ops] || cfg.ops; // quiz types from before there were levels
 const save = () => localStorage.setItem("ntv_cfg", JSON.stringify(cfg));
 if (!localStorage.getItem("ntv_numbers")) { // once: give devices with saved settings the Numbers picture too
   if (cfg.picks === "🦕 Dinosaurs, 🚂 Trains, 🐶 Puppies, 🚒 Fire trucks, 🎵 Songs, 🎨 Drawing") cfg.picks = DEF.picks;
@@ -753,7 +753,7 @@ function say(text) {
   u.lang = cfg.lang; u.rate = 0.8;
   speechSynthesis.speak(u);
 }
-const zhNum = n => n <= 10 ? ZH[n] : (n < 20 ? "" : ZH[Math.floor(n / 10)]) + "十" + (n % 10 ? ZH[n % 10] : ""); // up to 99
+const zhNum = n => n > 99 ? String(n) : n <= 10 ? ZH[n] : (n < 20 ? "" : ZH[Math.floor(n / 10)]) + "十" + (n % 10 ? ZH[n % 10] : ""); // the voice reads larger numbers itself
 const inWords = (en, zh) => cfg.lang.startsWith("zh") ? zh : en;
 
 // ---------- quiz ----------
@@ -762,14 +762,29 @@ let testing = null; // during "Test quiz": the saved settings to put back afterw
 const rnd = n => Math.floor(Math.random() * n);
 const pick = list => list[rnd(list.length)];
 const shuffle = list => { for (let i = list.length - 1; i > 0; i--) { const j = rnd(i + 1); [list[i], list[j]] = [list[j], list[i]]; } return list; };
-const MIXES = { both: ["add", "sub"], both20: ["add20", "sub20"], all: ["add20", "sub20", "mul5"], all9: ["add20", "sub20", "mul9"], pics: ["shadow", "color", "odd", "size"] };
-let lastKind = "";
+const LEVELS = {
+  pics: { pics: ["shadow", "color", "odd", "size"] },
+  easy: { pics: ["shadow", "color", "odd", "size"], sums: ["count", "add5"] },
+  medium: { pics: ["shadow", "oddMix", "pattern"], sums: ["add", "sub"] },
+  hard: { pics: ["shadowTurned", "oddMix", "patternHard"], sums: ["add20", "sub20", "mul5"] },
+  harder: { pics: ["shadowTurned", "oddMix", "patternHard"], sums: ["add100", "sub100", "mul9"] },
+  expert: { pics: ["shadowTurned", "oddMix", "patternHard"], sums: ["add1000", "sub1000", "mul9"] },
+};
+let plan = [], lastKinds = [];
 // a question: title (on screen), ask (spoken), hint (shown under the title), choices ({ v, html }), ans, yes (spoken when right)
 function makeQuestion() {
-  const mix = MIXES[cfg.ops] || [cfg.ops];
-  const kind = pick(mix.length > 2 ? mix.filter(k => k !== lastKind) : mix);
-  lastKind = kind;
-  return PICTURES[kind] ? Object.assign({ pics: true, yes: inWords("Yes! Well done!", "答對了！好棒！") }, PICTURES[kind]()) : makeSum(kind);
+  const level = LEVELS[cfg.ops] || LEVELS.medium;
+  if (!plan.length) plan = shuffle(["pics", "sums", pick(["pics", "sums"])]); // so every 3 questions have both
+  const kinds = level[plan.pop()] || level.pics, fresh = kinds.filter(k => !lastKinds.includes(k));
+  const kind = pick(fresh.length ? fresh : kinds);
+  lastKinds = [kind, ...lastKinds].slice(0, 2);
+  return PICTURES[kind] ? Object.assign({ pics: true, yes: inWords("Yes! Well done!", "答對了！好棒！") }, PICTURES[kind]()) : kind === "count" ? makeCount() : makeSum(kind);
+}
+
+function makeCount() {
+  const ans = rnd(5) + 1, title = inWords("How many?", "有幾個？");
+  return { title, ask: title, hint: pick(GROUPS.flat()).repeat(ans), size: "few", ans, choices: shuffle([1, 2, 3, 4, 5].filter(v => v !== ans)).slice(0, 2).concat(ans).sort().map(v => ({ v, html: v })),
+    yes: inWords(`Yes! ${ans}!`, `答對了！${ans === 2 ? "兩" : zhNum(ans)}個！`) };
 }
 
 function makeSum(kind) {
@@ -783,11 +798,24 @@ function makeSum(kind) {
     choices.add(ans);
     // near misses: one row or one column too many or too few, or one off
     for (const c of shuffle([ans + a, ans - a, ans + b, ans - b, ans + 1, ans - 1])) if (choices.size < 3) choices.add(c);
+  } else if (/\d00$/.test(kind)) { // up to 100 or 1000: too many to draw, so only the numbers
+    const most = Number(kind.slice(3)), least = most / 100 + 1; // both parts are above this, and the total above a tenth of the most
+    const step = most === 1000 && rnd(2) ? 10 : 1; // half of the large ones are whole tens, like 340 + 270
+    let x, y;
+    do { x = (rnd(most / step) + 1) * step; y = (rnd(most / step) + 1) * step; } while (x < least || y < least || x + y > most || x + y <= most / 10);
+    if (kind.startsWith("add")) { a = x; b = y; ans = x + y; op = "+"; word = inWords("plus", "加"); }
+    else { a = x + y; b = y; ans = x; op = "−"; word = inWords("minus", "減"); }
+    hint = "";
+    choices.add(ans);
+    // a ten or a hundred off, the usual slips, so the last digit alone doesn't give the answer away
+    const slips = shuffle([10, -10, ...(most === 1000 ? [100, -100] : []), ...(step === 1 ? [1, -1] : [20, -20])]).map(d => ans + d);
+    choices.add(pick([ans + 10, ans - 10].filter(c => c > 0 && c <= most)));
+    for (const c of slips) if (choices.size < 3 && c > 0 && c <= most) choices.add(c);
   } else {
     // two parts and their total, with no zeros, as adding or taking away 0 needs no thinking
-    const hard = kind.endsWith("20"), adding = kind.startsWith("add");
+    const hard = kind.endsWith("20"), most = kind === "add5" ? 5 : 10, adding = kind.startsWith("add");
     let x, y;
-    do { x = rnd(18) + 1; y = rnd(18) + 1; } while (hard ? x < 2 || y < 2 || x + y < 11 || x + y > 20 : x + y > 10);
+    do { x = rnd(18) + 1; y = rnd(18) + 1; } while (hard ? x < 2 || y < 2 || x + y < 11 || x + y > 20 : x + y > most);
     const total = x + y;
     if (adding) { a = x; b = y; ans = total; op = "+"; word = inWords("plus", "加"); }
     else { a = total; b = y; ans = x; op = "−"; word = inWords("minus", "減"); }
@@ -797,9 +825,9 @@ function makeSum(kind) {
       hint = all.slice(0, 10).join("") + "\n" + all.slice(10).join("");
     } else hint = adding ? "🍎".repeat(x) + "  ＋  " + "🍎".repeat(y) : "🍎".repeat(x) + "❌".repeat(y);
     choices.add(ans);
-    while (choices.size < 3) { const c = ans + rnd(5) - 2; if (c >= 1 && c <= (hard ? 20 : 10)) choices.add(c); }
+    while (choices.size < 3) { const c = ans + rnd(5) - 2; if (c >= 1 && c <= (hard ? 20 : most)) choices.add(c); }
   }
-  return { title: `${a} ${op} ${b} = ?`, hint, rows, ans, choices: shuffle([...choices].map(v => ({ v, html: v }))),
+  return { title: `${a} ${op} ${b} = ?`, hint, rows, long: a > 99 || ans > 99, ans, choices: shuffle([...choices].map(v => ({ v, html: v }))),
     ask: inWords(`What is ${a} ${word} ${b}?`, `${zhNum(a)} ${word} ${zhNum(b)}，等於多少？`),
     yes: inWords(`Yes! It's ${ans}!`, `答對了！是${zhNum(ans)}！`) };
 }
@@ -810,11 +838,13 @@ const OUTLINES = ["🦆", "🐘", "🐢", "🦋", "🐌", "🦀", "🚗", "🚲"
 const COLORS = { red: ["#e5392f", "🍎", "🍓", "🚒"], green: ["#43a047", "🐸", "🥦", "🐢"], yellow: ["#fbcf2d", "🍌", "🐥", "⭐"],
   blue: ["#2f7fe0", "💙", "👖", "🧢"], purple: ["#8e44c4", "🍇", "💜", "🍆"] };
 const GROUPS = [["🐱", "🐶", "🐰", "🐸", "🐥"], ["🚗", "🚂", "🚌", "🚀"], ["🍎", "🍌", "🍓", "🥕"]];
+const turned = (v, deg) => `<span class="shadow" style="transform:rotate(${deg}deg)">${v}</span>`;
 const PICTURES = {
-  shadow() {
-    const three = shuffle([...OUTLINES]).slice(0, 3), ans = three[0];
+  shadow() { return PICTURES.shadowTurned(false); },
+  shadowTurned(turn = true) { // harder: the shadows are turned round. A turned moon looks like a banana, so it stays out
+    const three = shuffle(OUTLINES.filter(v => !turn || v !== "🌙")).slice(0, 3), ans = three[0];
     const title = inWords("Which shadow is the same?", "哪一個是它的影子？");
-    return { title, ask: title, hint: ans, ans, choices: shuffle(three.map(v => ({ v, html: `<span class="shadow">${v}</span>` }))) };
+    return { title, ask: title, hint: ans, ans, choices: shuffle(three.map(v => ({ v, html: turned(v, turn ? pick([90, 135, 180, 225, 270]) : 0) }))) };
   },
   color() {
     const names = shuffle([pick(["red", "green"]), "yellow", pick(["blue", "purple"])]), ans = pick(names);
@@ -826,6 +856,18 @@ const PICTURES = {
     const [g, h] = shuffle([...GROUPS]), same = pick(g), ans = pick(h);
     const title = inWords("Which one is different?", "哪一個不一樣？");
     return { title, ask: title, hint: "", ans, choices: shuffle([same, same, same, ans].map(v => ({ v, html: v }))) };
+  },
+  oddMix() { // three different things of one sort, and one of another
+    const [g, h] = shuffle([...GROUPS]), ans = pick(h);
+    const title = inWords("Which one doesn't belong?", "哪一個跟別人不一樣？");
+    return { title, ask: title, hint: "", ans, choices: shuffle([...shuffle([...g]).slice(0, 3), ans].map(v => ({ v, html: v }))) };
+  },
+  pattern() { return PICTURES.patternHard(["ABAB"]); },
+  patternHard(shapes = ["ABCAB", "AABAA", "ABBAB"]) {
+    const shape = pick(shapes), things = shuffle(GROUPS.map(pick)), at = c => things["ABC".indexOf(c)];
+    const ans = at({ ABAB: "A", ABCAB: "C", AABAA: "B", ABBAB: "B" }[shape]);
+    const title = inWords("What comes next?", "下一個是什麼？");
+    return { title, ask: title, size: "line", hint: [...shape].map(at).join("") + '<span class="gap"></span>', ans, choices: shuffle(things.map(v => ({ v, html: v }))) };
   },
   size() {
     const thing = pick(GROUPS.flat());
@@ -842,7 +884,7 @@ let askAgain = null; // repeats the question after a wrong answer
 function askQuiz() {
   stopTick();
   try { player.pauseVideo(); } catch (_) {}
-  needed = QUESTIONS; right = 0; asked = [];
+  needed = QUESTIONS; right = 0; asked = []; plan = [];
   drawStars();
   nextQuestion();
 }
@@ -853,12 +895,13 @@ function drawStars() {
 function nextQuestion() {
   clearTimeout(askAgain);
   let same; // not one of the last 4 questions again. There are only 5 colors, so a longer memory could leave nothing to ask
-  do { cur = makeQuestion(); same = cur.title + (cur.pics ? cur.hint || cur.choices.map(c => c.html).sort() : ""); } while (asked.slice(-4).includes(same));
+  do { cur = makeQuestion(); same = cur.title + (cur.hint || cur.choices.map(c => c.html).sort()); } while (asked.slice(-4).includes(same));
   asked.push(same);
   $("quiz").classList.toggle("pics", !!cur.pics);
+  $("quiz").classList.toggle("long", !!cur.long);
   $("q").textContent = cur.title;
   $("dots").innerHTML = cur.hint;
-  $("dots").className = cur.rows ? "rows" : "";
+  $("dots").className = cur.rows ? "rows" : cur.size || "";
   $("dots").style.setProperty("--rows", cur.rows || 1);
   $("yay").style.display = "none";
   $("again").style.display = cfg.lang === "off" ? "none" : "";
@@ -1156,38 +1199,18 @@ const formState = () => JSON.stringify(FIELDS.map(id => $(id).value));
 let openState = "", closing = false; // closing: warned once about unsaved changes
 function calm() { closing = false; $("sNote").textContent = ""; $("sClose").textContent = "Close"; }
 for (const id of FIELDS) $(id).addEventListener("input", calm);
-// the quiz: a level, then how far it goes, and under More which of its questions. cfg.ops keeps the one word that says all three
-const SUMS = ["+ and −", "+ only", "− only"], TABLES = ["× only", "× mixed with + and −"];
-const LEVELS = {
-  pics: [{ ops: ["pics", "shadow", "color", "odd", "size"], names: ["All four picture quizzes", "Find the shadow", "Same color", "Odd one out", "Biggest and smallest"] }],
-  plus: [{ size: "Up to 10", ops: ["both", "add", "sub"], names: SUMS }, { size: "Up to 20", ops: ["both20", "add20", "sub20"], names: SUMS }],
-  times: [{ size: "Up to 5 × 5", ops: ["mul5", "all"], names: TABLES }, { size: "Up to 9 × 9", ops: ["mul9", "all9"], names: TABLES }],
+function drawQuiz() { // shows the hidden values on the buttons
+  for (const seg of document.querySelectorAll(".seg")) for (const b of seg.children) b.classList.toggle("on", b.dataset.v === $(seg.dataset.for).value);
+  $("opsNote").textContent = $("sOps").value === "pics" && $("sLang").value === "off" ? "Turn on a voice, so your child can hear the question." : "";
+}
+for (const seg of document.querySelectorAll(".seg")) seg.onclick = e => {
+  const b = e.target.closest("button");
+  if (b) { $(seg.dataset.for).value = b.dataset.v; calm(); drawQuiz(); }
 };
-function findOps(ops) {
-  for (const level in LEVELS) for (const step of LEVELS[level]) if (step.ops.includes(ops)) return { level, step, kind: step.ops.indexOf(ops) };
-  return findOps(DEF.ops);
-}
-function drawQuiz() { // shows the three hidden values on the buttons
-  const { level, step, kind } = findOps($("sOps").value);
-  for (const b of $("levels").children) b.classList.toggle("on", b.dataset.v === level);
-  $("sizes").innerHTML = LEVELS[level].length > 1 ? LEVELS[level].map(s => `<button data-v="${s.ops[kind]}" class="${s === step ? "on" : ""}">${s.size}</button>`).join("") : "";
-  $("sKind").innerHTML = step.ops.map((o, i) => `<option value="${o}">${step.names[i]}</option>`).join("");
-  $("sKind").value = step.ops[kind];
-  for (const seg of document.querySelectorAll(".seg[data-for]")) for (const b of seg.children) b.classList.toggle("on", b.dataset.v === $(seg.dataset.for).value);
-  $("opsNote").textContent = level === "pics" && $("sLang").value === "off" ? "Turn on a voice, so your child can hear the question." : "";
-}
-function choose(id, value) { $(id).value = value; calm(); drawQuiz(); }
-$("levels").onclick = e => { const b = e.target.closest("button"); if (b && !b.classList.contains("on")) choose("sOps", LEVELS[b.dataset.v][0].ops[0]); };
-$("sizes").onclick = e => { const b = e.target.closest("button"); if (b) choose("sOps", b.dataset.v); };
-$("sKind").addEventListener("input", () => choose("sOps", $("sKind").value));
-for (const seg of document.querySelectorAll(".seg[data-for]")) seg.onclick = e => { const b = e.target.closest("button"); if (b) choose(seg.dataset.for, b.dataset.v); };
-function openMore(on) { $("moreQuiz").classList.toggle("show", on); $("sMore").setAttribute("aria-expanded", on); }
-$("sMore").onclick = () => openMore(!$("moreQuiz").classList.contains("show"));
 function openSettings() {
   $("sList").value = cfg.list; $("sKey").value = cfg.apiKey; $("sMin").value = cfg.minutes; $("sLang").value = cfg.lang; $("sOps").value = cfg.ops; $("sExtra").value = cfg.extra; $("sSearch").value = cfg.search; $("sPicks").value = cfg.picks;
   $("keyNote").textContent = searchProblem; $("listNote").textContent = videoProblem;
   calm(); drawQuiz(); openState = formState();
-  openMore(findOps(cfg.ops).kind > 0 || cfg.extra === "on"); // never hide a choice that is in use
   show("settings", true);
 }
 $("sSave").onclick = () => {
